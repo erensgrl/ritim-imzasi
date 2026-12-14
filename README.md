@@ -14,7 +14,7 @@ Görev tanımları ve bağlayıcı teknik sözleşme proje belgesindedir: <PROJE
 
 ## Kurulum
 
-PyTorch sürümü: **<A1'de belirlenecek, örn. 2.x.y>** — herkes bu sürümü kurar.
+PyTorch sürümü: **<A1'de belirlenecek, örn. 2.15.0>** — herkes bu sürümü kurar.
 
 ```bash
 git clone <repo-adresi> ritim-imzasi && cd ritim-imzasi

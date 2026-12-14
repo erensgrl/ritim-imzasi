@@ -7,7 +7,7 @@ on:
 
 env:
   # Fill in after A1 decides the PyTorch version (e.g. "2.9.1"). Empty = latest CPU build.
-  TORCH_VERSION: ""
+  TORCH_VERSION: "2.15.0"
 
 jobs:
   test:
