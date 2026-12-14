@@ -1,0 +1,40 @@
+run_id: lstm_base
+seed: 42
+kind: siamese              # siamese | manhattan | mahalanobis | ocsvm
+
+data:
+  k_enroll: 10             # enrollment samples per target (max 50)
+
+model:                     # siamese only
+  encoder: lstm            # lstm | gru | mlp
+  hidden: 64
+  layers: 2
+  dropout: 0.2
+  emb_dim: 32
+  bidirectional: false
+  pooling: last            # last | mean
+
+loss:                      # siamese only
+  type: triplet            # triplet | contrastive
+  margin: 0.2
+
+train:                     # siamese only
+  device: auto             # auto | cpu | cuda
+  lr: 0.001
+  weight_decay: 0.00001
+  P: 16
+  K: 8
+  steps_per_epoch: 200
+  max_epochs: 100
+  patience: 10
+
+defense:                   # siamese only
+  enabled: false
+  forgery_file: forgery_stat_train.npz   # under data/attacks/
+  ratio: 0.25
+  lambda: 1.0
+  margin: 0.2
+
+eval:
+  protocol: ours           # ours | killourhy (scaled Manhattan only)
+  attacks: [forgery_stat]  # zero_effort is always included

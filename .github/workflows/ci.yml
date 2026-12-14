@@ -1,0 +1,35 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+env:
+  # Fill in after A1 decides the PyTorch version (e.g. "2.9.1"). Empty = latest CPU build.
+  TORCH_VERSION: ""
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install PyTorch (CPU)
+        run: |
+          if [ -n "$TORCH_VERSION" ]; then
+            pip install "torch==$TORCH_VERSION" --index-url https://download.pytorch.org/whl/cpu
+          else
+            pip install torch --index-url https://download.pytorch.org/whl/cpu
+          fi
+      - name: Install requirements
+        run: pip install -r requirements.txt
+      - name: Lint
+        run: |
+          ruff check .
+          ruff format --check .
+      - name: Test
+        run: pytest

@@ -1,0 +1,21 @@
+# Local environment
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+.vscode/
+.idea/
+.DS_Store
+
+# Data that scripts regenerate (contract section 2)
+data/raw/
+data/processed/
+data/attacks/
+results/attacks/
+
+# Model weights: only lstm_best and lstm_defense are committed
+results/runs/*/model.pt
+!results/runs/lstm_best/model.pt
+!results/runs/lstm_defense/model.pt

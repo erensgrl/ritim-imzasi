@@ -1,0 +1,12 @@
+# Pinned by A1 with: python -m scripts.freeze_requirements
+# PyTorch is NOT listed here; install it separately (see README).
+numpy
+pandas
+scikit-learn
+matplotlib
+pyyaml
+flask
+tqdm
+jupyter
+pytest
+ruff
