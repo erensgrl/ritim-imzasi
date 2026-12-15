@@ -1,10 +1,18 @@
 """Metric-learning losses (B4; adversarial term B6; contract 5.3).
 
-Skeleton: bodies are written by the owners. ``labels`` are integer user ids within the batch;
-a forgery is a negative only for its own target.
+``labels`` are integer user ids within the batch; a forgery is a negative only for its own target.
 """
 
+import torch
+import torch.nn.functional as F
 from torch import Tensor
+
+
+def _pairwise_euclidean(emb: Tensor) -> tuple[Tensor, Tensor]:
+    """Computes squared and gradient-safe Euclidean distance matrices."""
+    dist_sq = torch.cdist(emb, emb, p=2).pow(2)
+    dist = torch.sqrt(dist_sq + 1e-12)
+    return dist, dist_sq
 
 
 def batch_hard_triplet_loss(emb: Tensor, labels: Tensor, margin: float) -> Tensor:
@@ -13,12 +21,30 @@ def batch_hard_triplet_loss(emb: Tensor, labels: Tensor, margin: float) -> Tenso
     Args:
         emb: (B, emb_dim) float32, L2-normalized embeddings.
         labels: (B,) int64 user ids.
-        margin: Triplet margin (config `loss.margin`).
+        margin: Triplet margin (config ``loss.margin``).
 
     Returns:
         Scalar loss tensor.
     """
-    raise NotImplementedError
+    n = labels.shape[0]
+    if n < 2:
+        return emb.sum() * 0.0
+
+    dist, _ = _pairwise_euclidean(emb)
+    eye = torch.eye(n, dtype=torch.bool, device=emb.device)
+    same_user = labels.unsqueeze(0) == labels.unsqueeze(1)
+    pos_mask = same_user & ~eye
+    neg_mask = ~same_user
+
+    hardest_pos, _ = dist.masked_fill(~pos_mask, -1.0).max(dim=1)
+    hardest_neg, _ = dist.masked_fill(~neg_mask, float("inf")).min(dim=1)
+
+    valid = pos_mask.any(dim=1) & neg_mask.any(dim=1)
+    if not valid.any():
+        return emb.sum() * 0.0
+
+    losses = F.relu(hardest_pos[valid] - hardest_neg[valid] + float(margin))
+    return losses.mean()
 
 
 def contrastive_loss(emb: Tensor, labels: Tensor, margin: float) -> Tensor:
@@ -27,12 +53,25 @@ def contrastive_loss(emb: Tensor, labels: Tensor, margin: float) -> Tensor:
     Args:
         emb: (B, emb_dim) float32, L2-normalized embeddings.
         labels: (B,) int64 user ids.
-        margin: Margin for negative pairs (config `loss.margin`).
+        margin: Margin for negative pairs (config ``loss.margin``).
 
     Returns:
         Scalar loss tensor.
     """
-    raise NotImplementedError
+    n = labels.shape[0]
+    if n < 2:
+        return emb.sum() * 0.0
+
+    dist, dist_sq = _pairwise_euclidean(emb)
+    triu_i, triu_j = torch.triu_indices(n, n, offset=1, device=emb.device)
+
+    pair_dist = dist[triu_i, triu_j]
+    pair_dist_sq = dist_sq[triu_i, triu_j]
+    is_pos = labels[triu_i] == labels[triu_j]
+
+    pos_loss = 0.5 * pair_dist_sq
+    neg_loss = 0.5 * F.relu(float(margin) - pair_dist).pow(2)
+    return torch.where(is_pos, pos_loss, neg_loss).mean()
 
 
 def adversarial_triplet_loss(
@@ -49,7 +88,7 @@ def adversarial_triplet_loss(
         labels: (B,) int64 user ids of the genuine samples.
         forgery_emb: (F, emb_dim) float32, L2-normalized forgery embeddings.
         forgery_labels: (F,) int64 target user ids of the forgeries.
-        margin: Margin (config `defense.margin`).
+        margin: Margin (config ``defense.margin``).
 
     Returns:
         Scalar loss tensor.

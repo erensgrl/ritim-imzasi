@@ -1,0 +1,8 @@
+run_id: manhattan
+seed: 42
+kind: manhattan
+data:
+  k_enroll: 10
+eval:
+  protocol: ours
+  attacks: []

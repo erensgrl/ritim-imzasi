@@ -1,0 +1,16 @@
+{
+  "run_id": "manhattan_killourhy",
+  "split": "killourhy",
+  "k_enroll": 200,
+  "eer": 0.11380392156862745,
+  "threshold": -45.606319486962256,
+  "far": 0.11380392156862745,
+  "frr": 0.11382352941176471,
+  "auc": 0.9512316724336795,
+  "eer_per_user_mean": 0.09619607843137254,
+  "eer_per_user_std": 0.06866943253743588,
+  "n_genuine": 10200,
+  "n_zero_effort": 12750,
+  "attacks": {},
+  "created": "2026-12-15T16:24:35"
+}
