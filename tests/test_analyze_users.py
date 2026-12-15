@@ -1,9 +1,8 @@
-"""Tests for the A6 analysis scripts: scripts/analyze_users.py and scripts/make_demo_threshold.py.
+"""Tests for scripts/analyze_users.py (A6).
 
 Everything runs on small fake arrays and fake run folders in ``tmp_path``.
 """
 
-import json
 from pathlib import Path
 
 import numpy as np
@@ -21,7 +20,6 @@ from scripts.analyze_users import (
     user_eers,
     user_variability,
 )
-from scripts.make_demo_threshold import demo_threshold, write_demo_threshold
 from src.eval.protocol import TargetSet
 
 STATS: dict = {"mean": np.zeros((11, 3)).tolist(), "std": np.ones((11, 3)).tolist(), "clip": 5.0}
@@ -186,34 +184,3 @@ def test_analyze_writes_tables(tmp_path: Path) -> None:
 
 def test_analyze_without_runs_writes_nothing(tmp_path: Path) -> None:
     assert analyze(tmp_path / "runs", [], STATS, tmp_path / "tables") == []
-
-
-def test_demo_threshold_separates_scores() -> None:
-    scores = pd.DataFrame(
-        {
-            "probe_source": ["genuine"] * 3 + ["zero_effort"] * 3 + ["mimic"],
-            "score": [0.9, 0.8, 0.7, 0.3, 0.2, 0.1, 0.95],
-        }
-    )
-    eer, threshold = demo_threshold(scores)
-    assert eer == 0.0
-    assert 0.3 <= threshold <= 0.7
-
-
-def test_write_demo_threshold_follows_schema(tmp_path: Path) -> None:
-    run_dir = tmp_path / "lstm_best"
-    run_dir.mkdir()
-    scores = pd.DataFrame(
-        {"probe_source": ["genuine", "genuine", "zero_effort"], "score": [0.9, 0.8, 0.1]}
-    )
-    scores.to_csv(run_dir / "scores_collected.csv", index=False)
-    out = tmp_path / "demo" / "threshold.json"
-    write_demo_threshold(run_dir, out)
-    record = json.loads(out.read_text(encoding="utf-8"))
-    assert set(record) == {"threshold", "run_id", "source", "created"}
-    assert record["run_id"] == "lstm_best" and record["source"] == "collected"
-
-
-def test_write_demo_threshold_without_scores_raises(tmp_path: Path) -> None:
-    with pytest.raises(FileNotFoundError):
-        write_demo_threshold(tmp_path / "lstm_best", tmp_path / "threshold.json")
