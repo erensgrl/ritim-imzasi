@@ -8,7 +8,11 @@ import torch
 
 from src.data.samplers import PKSampler
 from src.models.encoders import build_encoder
-from src.models.losses import batch_hard_triplet_loss, contrastive_loss
+from src.models.losses import (
+    batch_all_triplet_loss,
+    batch_hard_triplet_loss,
+    contrastive_loss,
+)
 from src.models.siamese import SiameseVerifier
 
 
@@ -133,14 +137,21 @@ def test_siamese_verifier_enroll_score_and_save_load(tmp_path: Path) -> None:
     np.testing.assert_allclose(scores_before, scores_after, rtol=1e-6, atol=1e-6)
 
 
-@pytest.mark.parametrize("loss_type", ["triplet", "contrastive"])
+LOSS_FNS = {
+    "triplet": batch_hard_triplet_loss,
+    "triplet_all": batch_all_triplet_loss,
+    "contrastive": contrastive_loss,
+}
+
+
+@pytest.mark.parametrize("loss_type", sorted(LOSS_FNS))
 def test_losses_decrease_in_50_steps(loss_type: str) -> None:
     """Contract 8: on a small fixed batch, 50 Adam steps reduce each metric loss."""
     torch.manual_seed(0)
     model_cfg = {"encoder": "lstm", "hidden": 16, "layers": 1, "dropout": 0.0, "emb_dim": 8}
     encoder = build_encoder(model_cfg)
     optimizer = torch.optim.Adam(encoder.parameters(), lr=0.01)
-    loss_fn = batch_hard_triplet_loss if loss_type == "triplet" else contrastive_loss
+    loss_fn = LOSS_FNS[loss_type]
 
     gen = torch.Generator().manual_seed(1)
     centers = torch.randn(4, 1, 11, 3, generator=gen)
@@ -157,3 +168,56 @@ def test_losses_decrease_in_50_steps(loss_type: str) -> None:
 
     assert all(np.isfinite(losses))
     assert losses[-1] < losses[0]
+
+
+def test_batch_all_triplet_matches_bruteforce() -> None:
+    """Batch-all loss = mean of positive hinge terms over all valid (a, p, n) triplets."""
+    gen = torch.Generator().manual_seed(3)
+    emb = torch.nn.functional.normalize(torch.randn(9, 4, generator=gen), dim=1)
+    labels = torch.tensor([0, 0, 0, 1, 1, 2, 2, 2, 3])
+    margin = 0.5
+
+    terms = []
+    for a in range(9):
+        for p in range(9):
+            if p == a or labels[p] != labels[a]:
+                continue
+            for n in range(9):
+                if labels[n] == labels[a]:
+                    continue
+                d_ap = torch.linalg.norm(emb[a] - emb[p])
+                d_an = torch.linalg.norm(emb[a] - emb[n])
+                terms.append(float(torch.relu(d_ap - d_an + margin)))
+    active = [t for t in terms if t > 1e-16]
+    expected = sum(active) / max(len(active), 1)
+
+    got = batch_all_triplet_loss(emb, labels, margin=margin)
+    assert got.shape == ()
+    assert float(got) == pytest.approx(expected, rel=1e-4, abs=1e-6)
+
+
+def test_batch_all_triplet_zero_when_separated_and_degenerate_batches() -> None:
+    """Zero loss for well-separated users; zero (no NaN) when no valid triplet exists."""
+    gen = torch.Generator().manual_seed(4)
+    centers = torch.eye(4)
+    emb = centers.repeat_interleave(3, dim=0)
+    labels = torch.arange(4).repeat_interleave(3)
+    assert float(batch_all_triplet_loss(emb, labels, margin=0.2)) == pytest.approx(0.0, abs=1e-5)
+
+    one_user = torch.nn.functional.normalize(torch.randn(4, 4, generator=gen), dim=1)
+    loss = batch_all_triplet_loss(one_user, torch.zeros(4, dtype=torch.long), margin=0.2)
+    assert float(loss) == 0.0
+
+
+def test_batch_all_triplet_has_gradient_from_collapsed_start() -> None:
+    """All embeddings equal (the batch-hard collapse point): loss = margin and gradient flows."""
+    gen = torch.Generator().manual_seed(5)
+    base = torch.nn.functional.normalize(torch.ones(1, 4), dim=1)
+    emb = (base.repeat(8, 1) + 1e-3 * torch.randn(8, 4, generator=gen)).requires_grad_(True)
+    labels = torch.arange(4).repeat_interleave(2)
+    loss = batch_all_triplet_loss(emb, labels, margin=0.2)
+    loss.backward()
+    assert float(loss.detach()) == pytest.approx(0.2, abs=0.01)
+    assert emb.grad is not None
+    assert torch.isfinite(emb.grad).all()
+    assert float(emb.grad.abs().sum()) > 0.0

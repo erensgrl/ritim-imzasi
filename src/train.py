@@ -27,7 +27,11 @@ from src.data.sequence import normalize
 from src.eval.metrics import compute_eer
 from src.eval.protocol import TargetSet, build_cmu_sets, evaluate, score_sets
 from src.models.encoders import build_encoder
-from src.models.losses import batch_hard_triplet_loss, contrastive_loss
+from src.models.losses import (
+    batch_all_triplet_loss,
+    batch_hard_triplet_loss,
+    contrastive_loss,
+)
 from src.models.siamese import SiameseVerifier
 from src.utils.config import load_config
 from src.utils.io import load_npz
@@ -37,7 +41,11 @@ from src.utils.seed import set_seed
 logger = logging.getLogger(__name__)
 
 LOG_COLUMNS: list[str] = ["epoch", "train_loss", "val_eer", "lr", "seconds"]
-LOSSES = {"triplet": batch_hard_triplet_loss, "contrastive": contrastive_loss}
+LOSSES = {
+    "triplet": batch_hard_triplet_loss,
+    "triplet_all": batch_all_triplet_loss,
+    "contrastive": contrastive_loss,
+}
 
 
 def resolve_device(name: str) -> str:
