@@ -15,16 +15,14 @@ from collections.abc import Callable
 import numpy as np
 
 from src.utils.io import load_npz, save_npz
-from src.utils.paths import DATA_ATTACKS, DATA_PROCESSED, REPORT_FIGURES, SPLITS_FILE
+from src.utils.paths import CMU_NPZ, DATA_ATTACKS, REPORT_FIGURES, SPLITS_FILE
 from src.utils.seed import set_seed
 
 logger = logging.getLogger(__name__)
 
 ATTACK_SOURCES = {"stat": "forgery_stat", "gan": "forgery_gan"}
-TRAIN_FORGERIES_PER_USER = 100  # task C4: 100 forgeries per CMU train user
-TRAIN_OBSERVED = 10  # task C4: built from 10 random samples of the user
+TRAIN_FORGERIES_PER_USER = 100  # contract 9.4: 100 forgeries per CMU train user
 FIGURE_NAME = "forgery_example.png"
-CMU_FILE = "cmu.npz"
 
 
 def _load_generator(attack: str) -> Callable[[np.ndarray, int, int], np.ndarray]:
@@ -72,20 +70,14 @@ def build_forgeries(
     seeds = _child_seeds(seed, len(users))
     leaked = _leaked_mask(cmu, protocol)
 
+    # Contract 9.4: train users also leak session 2, reps 1-10; only the count differs.
+    n = TRAIN_FORGERIES_PER_USER if split == "train" else int(protocol["forgeries_per_target"])
+
     xs: list[np.ndarray] = []
     targets: list[str] = []
     for user, user_seed in zip(users, seeds, strict=True):
-        own = cmu["subject"] == user
-        if split == "train":
-            # Defense training only: any 10 samples of a train user (never val/test users).
-            idx = np.flatnonzero(own)
-            rng = np.random.default_rng(user_seed)
-            observed = cmu["X"][rng.choice(idx, size=TRAIN_OBSERVED, replace=False)]
-            n = TRAIN_FORGERIES_PER_USER
-        else:
-            # Attacker sees ONLY the leaked samples; enroll and probe samples are never read.
-            observed = cmu["X"][own & leaked]
-            n = int(protocol["forgeries_per_target"])
+        # The attacker sees ONLY the leaked samples; enroll and probe samples are never read.
+        observed = cmu["X"][(cmu["subject"] == user) & leaked]
         if observed.shape[0] == 0:
             raise ValueError(f"No observed samples for user {user!r}.")
         xs.append(generate(observed, n, user_seed))
@@ -154,6 +146,7 @@ def save_figure(cmu: dict, forgeries: dict) -> None:
 
 
 def main() -> None:
+    """Command-line entry point."""
     parser = argparse.ArgumentParser(description="Generate forgery files.")
     parser.add_argument("--attack", choices=sorted(ATTACK_SOURCES), required=True)
     parser.add_argument("--split", choices=["train", "val", "test"], required=True)
@@ -162,12 +155,12 @@ def main() -> None:
     args = parser.parse_args()
 
     set_seed(args.seed)
-    logging.basicConfig(level=logging.INFO)
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     if args.attack == "gan" and args.split == "train":
         parser.error("--attack gan supports only --split val/test.")
 
     splits = json.loads(SPLITS_FILE.read_text(encoding="utf-8"))
-    cmu = load_npz(DATA_PROCESSED / CMU_FILE)
+    cmu = load_npz(CMU_NPZ)
     forgeries = build_forgeries(cmu, splits, args.attack, args.split, args.seed)
 
     out = DATA_ATTACKS / f"forgery_{args.attack}_{args.split}.npz"

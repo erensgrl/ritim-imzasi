@@ -106,8 +106,14 @@ def test_build_forgeries_val_schema_and_leak_only() -> None:
     np.testing.assert_array_equal(build_forgeries(cmu2, splits, "stat", "val", 42)["X"], out["X"])
 
 
-def test_build_forgeries_train_only_train_users() -> None:
+def test_build_forgeries_train_only_train_users_and_leak_only() -> None:
+    """Contract 9.4: 100 per train user, from session 2 reps 1-10 only."""
     cmu, splits = _fake_cmu()
     out = build_forgeries(cmu, splits, "stat", "train", seed=42)
     assert out["X"].shape == (200, 11, 3)
     assert set(out["target"].tolist()) == {"s002", "s003"}
+
+    cmu2 = {k: v.copy() for k, v in cmu.items()}
+    not_leaked = ~((cmu2["session"] == 2) & (cmu2["rep"] <= 10))
+    cmu2["X"][not_leaked] *= 3.0
+    np.testing.assert_array_equal(build_forgeries(cmu2, splits, "stat", "train", 42)["X"], out["X"])
