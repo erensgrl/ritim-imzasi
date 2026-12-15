@@ -1,0 +1,16 @@
+{
+  "run_id": "abl_mlp",
+  "split": "val",
+  "k_enroll": 10,
+  "eer": 0.113,
+  "threshold": 0.6983111500740051,
+  "far": 0.113,
+  "frr": 0.113,
+  "auc": 0.934485,
+  "eer_per_user_mean": 0.11299999999999999,
+  "eer_per_user_std": 0.05954829972383761,
+  "n_genuine": 1000,
+  "n_zero_effort": 1000,
+  "attacks": {},
+  "created": "2026-12-15T19:17:18"
+}

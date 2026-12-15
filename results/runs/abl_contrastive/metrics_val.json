@@ -1,0 +1,16 @@
+{
+  "run_id": "abl_contrastive",
+  "split": "val",
+  "k_enroll": 10,
+  "eer": 0.30900000000000005,
+  "threshold": 0.9916421175003052,
+  "far": 0.309,
+  "frr": 0.309,
+  "auc": 0.6936185,
+  "eer_per_user_mean": 0.317,
+  "eer_per_user_std": 0.13526270735128734,
+  "n_genuine": 1000,
+  "n_zero_effort": 1000,
+  "attacks": {},
+  "created": "2026-12-15T19:16:32"
+}
