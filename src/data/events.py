@@ -1,24 +1,25 @@
-"""Browser keydown/keyup events -> standard sequence. Owner: C1 (Eren). Contract section 5.7.
+"""Browser event -> standard sequence converter (C1, contract 5.7). Skeleton.
 
-Used by the collector, the demo and DemoModel.
+``EXPECTED_KEYS`` is a shared constant fixed by the repo skeleton; do not change it.
 """
 
 import numpy as np
 
-# Compared with event key.lower(), except "Enter". Shift events are ignored.
-EXPECTED_KEYS = [".", "t", "i", "e", "5", "r", "o", "a", "n", "l", "Enter"]
+# Compared with key.lower(), except "Enter".
+EXPECTED_KEYS: list[str] = [".", "t", "i", "e", "5", "r", "o", "a", "n", "l", "Enter"]
 
 
 def events_to_sequence(events: list[dict]) -> np.ndarray:
-    """Converts recorded browser events of one attempt to a sequence.
+    """Browser keydown/keyup events -> (11, 3) float32 raw, seconds. Shift events are ignored.
 
     Args:
-        events: [{"key": str, "code": str, "type": "down" | "up", "t_ms": float}, ...]
+        events: Dicts with ``key``, ``code``, ``type`` ('down' | 'up') and ``t_ms``
+            (milliseconds since the first event), as in contract 4.5.
 
     Returns:
-        (11, 3) float32 raw sequence, seconds, channels [H, DD, UD].
+        (11, 3) float32, seconds, raw; channels H, DD, UD.
 
     Raises:
-        ValueError: On a wrong key, Backspace, a missing down/up event, or a key count != 11.
+        ValueError: On a wrong key, Backspace, a missing down/up or a different key count.
     """
-    raise NotImplementedError("C1")
+    raise NotImplementedError

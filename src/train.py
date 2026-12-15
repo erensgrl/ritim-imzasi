@@ -1,30 +1,20 @@
-"""Siamese training. Owner: A5 (Ahmet). Contract section 5.4.
+"""Siamese training loop (A5, contract 5.4). Skeleton: body comes in A5."""
 
-    python -m src.train --config configs/lstm_base.yaml
-
-Trains on CMU train users, early-stops on val pooled EER, writes results/runs/<run_id>/
-(config.yaml, train_log.csv, model.pt, scores_val.csv, metrics_val.json).
-"""
-
-from __future__ import annotations
-
-import argparse
 from pathlib import Path
 
 from src.models.siamese import SiameseVerifier
 
 
 def train_siamese(cfg: dict, run_dir: Path) -> SiameseVerifier:
-    """Trains one Siamese model and returns the best (lowest val EER) verifier."""
-    raise NotImplementedError("A5")
+    """Trains on CMU train users, early-stops on val pooled EER.
 
+    Saves the best model.pt + train_log.csv.
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description="Train a Siamese verifier.")
-    parser.add_argument("--config", required=True, help="Path to a YAML config")
-    parser.parse_args()
-    raise NotImplementedError("A5")
+    Args:
+        cfg: Validated siamese config.
+        run_dir: Run folder, ``RESULTS_RUNS / cfg["run_id"]``.
 
-
-if __name__ == "__main__":
-    main()
+    Returns:
+        The verifier with the best validation EER.
+    """
+    raise NotImplementedError

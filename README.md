@@ -1,62 +1,42 @@
 # Ritim İmzası
 
-Siamese LSTM ile tuş dinamiklerine dayalı kimlik doğrulama ve taklit saldırılarına karşı dayanıklılık analizi. Derin Öğrenme dersi dönem projesi.
+Siamese LSTM ile tuş dinamiklerine dayalı kimlik doğrulama ve taklit saldırılarına karşı
+dayanıklılık analizi. Derin Öğrenme dönem projesi.
 
-## Ekip
+> Bu README A1 iskeletidir; tam dokümantasyon A7'de yazılır.
 
-| Kişi | Rol | Görevler |
-| --- | --- | --- |
-| Ahmet | Proje mimarı, değerlendirme, model eğitimi, entegrasyon | A1–A8 |
-| Ayberk | Model altyapısı | B1–B7 |
-| Eren | Saldırı ve uygulama | C1–C6 |
+## Ortam
 
-Görev tanımları ve bağlayıcı teknik sözleşme proje belgesindedir: <PROJE BELGESİ BAĞLANTISI>
+- **Python:** 3.11.x, `venv` + `pip` (conda kullanılmaz).
+- **PyTorch:** `2.15.0` — herkes bu sürümü kurar. `requirements.txt` içinde değildir, ayrı kurulur.
+- **Diğer paketler:** `requirements.txt` içinde tam sürümleriyle sabitlenmiştir.
+  Resmî dondurma Windows 11 üzerindeki WSL2 Ubuntu'da `python -m scripts.freeze_requirements`
+  ile yapılır. Listeye paket eklemek Ahmet'in onayını ister.
 
-## Kurulum
-
-PyTorch sürümü: **<A1'de belirlenecek, örn. 2.15.0>** — herkes bu sürümü kurar.
+## Kurulum (repo kökünde)
 
 ```bash
 git clone <repo-adresi> ritim-imzasi && cd ritim-imzasi
 python3.11 -m venv .venv
 source .venv/bin/activate            # Windows: .venv\Scripts\activate
 
-# PyTorch: CPU
-pip install torch==<SÜRÜM> --index-url https://download.pytorch.org/whl/cpu
-# PyTorch: GPU (yalnızca eğitim bilgisayarı) -> pytorch.org/get-started seçicisindeki CUDA komutu
+# PyTorch 2.15.0, CPU:
+pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
+# GPU'lu bilgisayar: pytorch.org/get-started sayfasındaki seçiciden kurulu CUDA sürümüne
+# uygun komutu al ve sürümü 2.15.0 olarak sabitle.
 
 pip install -r requirements.txt
-python -m scripts.download_cmu
-python -m scripts.make_splits        # splits.json zaten repodaysa gerekmez
+python -m scripts.download_cmu       # CMU CSV'sini indirir, MD5'i doğrular
 pytest
 ```
 
-## Komutlar
+## Çalışma kuralları
 
-| Komut | Ne yapar |
-| --- | --- |
-| `python -m scripts.download_cmu` | CMU verisini indirir, MD5'i doğrular |
-| `python -m scripts.preprocess` | `cmu.npz` ve `norm_stats.json` üretir |
-| `python -m src.eval.protocol --config <yaml> --split val` | Bir yöntemi değerlendirir |
-| `python -m src.train --config <yaml>` | Siamese modeli eğitir |
-| `python -m src.attacks.make_attacks --attack stat --split test` | Sahte örnek üretir |
-| `python -m collector.app` | Tuş kaydedici (`http://127.0.0.1:5000`) |
-| `python -m demo.app` | Canlı demo (`http://127.0.0.1:5001`) |
-| `python -m scripts.run_all` | Her şeyi baştan üretir |
+Teknik sözleşme bağlayıcıdır: dosya yolları, adlar, imzalar ve formatlar sözleşmedeki gibidir.
 
-## Değerlendirme protokolü
-
-- 51 CMU kullanıcısı tohum 42 ile 35 eğitim / 5 doğrulama / 11 test olarak bölünür (`splits/splits.json`).
-- Doğrulama ve test kullanıcılarında her hedef için:
-  - kayıt: oturum 1, tekrar 1–10;
-  - sızan örnekler (yalnızca saldırgan): oturum 2, tekrar 1–10;
-  - gerçek test: oturum 5–8;
-  - zero-effort sahte: aynı bölmedeki diğer kullanıcıların oturum 1, tekrar 1–5 örnekleri.
-- Ana metrik havuzlanmış EER'dir. Eşik doğrulama kümesinde seçilir ve testte değiştirilmez. Test kümesi model seçiminden sonra bir kez çalıştırılır.
-
-## Katkı kuralları
-
-- `main` dalına doğrudan push yok; her görev kendi dalında (`<kişi>/<görev>-<kısa-ad>`, örn. `b/B3-baselines`).
-- Commit ve PR başlığı: `<görev>: <İngilizce açıklama>`.
-- PR'dan önce: `ruff format .`, `ruff check .`, `pytest`.
-- Sözleşmede olmayan bir karar gerekiyorsa `contract` etiketli Issue açılır.
+- Dal adı `<kişi>/<görev>-<kısa-ad>` (ör. `b/B3-baselines`), commit ve PR başlığı
+  `<görev>: <İngilizce açıklama>`.
+- `main` dalına doğrudan push yapılmaz; her değişiklik PR ile gelir ve PR şablonu doldurulur.
+- PR açmadan önce `ruff format .`, `ruff check .` ve `pytest` temiz olmalı. CI aynı kontrolleri
+  çalıştırır; kırmızı PR birleştirilmez.
+- Her komut repo kökünden `python -m <modül>` biçiminde çalışır; `.sh` dosyası yazılmaz.

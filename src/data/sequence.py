@@ -1,150 +1,124 @@
-"""Standard sequence format and normalization. Owner: B1 (Ayberk). Contract sections 4.1-4.2.
+"""Standard sequence helpers (B1, contracts 4.1 and 4.2).
 
-The constants below are part of the contract and are already complete; the functions are B1's.
-A sequence is float32 (11, 3) in seconds, raw. Rows are the 11 keys; channels are [H, DD, UD].
+``KEYS`` and ``CMU_TIMING_COLUMNS`` are shared constants fixed by the repo skeleton; do not
+change them. Function bodies are written by the owner (B1).
 """
 
-from __future__ import annotations
-
-import logging
-from typing import Any
+from collections.abc import Mapping
 
 import numpy as np
 
-logger = logging.getLogger(__name__)
+# Key names as used in the CMU column names, in typing order (t = 0..10).
+KEYS: list[str] = ["period", "t", "i", "e", "five", "Shift.r", "o", "a", "n", "l", "Return"]
 
-# The 11 keys of ".tie5Roanl" + Enter, as named in the CMU CSV.
-KEYS = ["period", "t", "i", "e", "five", "Shift.r", "o", "a", "n", "l", "Return"]
-CHANNELS = ["H", "DD", "UD"]
-N_KEYS = 11
-N_CHANNELS = 3
+# The 31 timing columns of the CMU CSV, in their original order (flat31).
+CMU_TIMING_COLUMNS: list[str] = [
+    "H.period",
+    "DD.period.t",
+    "UD.period.t",
+    "H.t",
+    "DD.t.i",
+    "UD.t.i",
+    "H.i",
+    "DD.i.e",
+    "UD.i.e",
+    "H.e",
+    "DD.e.five",
+    "UD.e.five",
+    "H.five",
+    "DD.five.Shift.r",
+    "UD.five.Shift.r",
+    "H.Shift.r",
+    "DD.Shift.r.o",
+    "UD.Shift.r.o",
+    "H.o",
+    "DD.o.a",
+    "UD.o.a",
+    "H.a",
+    "DD.a.n",
+    "UD.a.n",
+    "H.n",
+    "DD.n.l",
+    "UD.n.l",
+    "H.l",
+    "DD.l.Return",
+    "UD.l.Return",
+    "H.Return",
+]
 
 
-def _cmu_timing_columns() -> list[str]:
-    cols: list[str] = []
-    for i, key in enumerate(KEYS):
-        if i > 0:
-            prev = KEYS[i - 1]
-            cols += [f"DD.{prev}.{key}", f"UD.{prev}.{key}"]
-        cols.append(f"H.{key}")
-    return cols
-
-
-# The 31 timing columns in the original CMU CSV order (= flat31 order).
-CMU_TIMING_COLUMNS = _cmu_timing_columns()
-
-
-def to_sequence(row31: np.ndarray) -> np.ndarray:
-    """Converts one flat31 vector (CMU column order) to a (11, 3) sequence.
+def to_sequence(row: Mapping[str, float]) -> np.ndarray:
+    """Converts one CMU CSV row to the standard sequence.
 
     Args:
-        row31: (31,) timings in CMU_TIMING_COLUMNS order, seconds, raw (not normalized).
+        row: Mapping holding at least the 31 ``CMU_TIMING_COLUMNS`` (e.g. a pandas row).
 
     Returns:
-        (11, 3) float32; row t = key t, channels [H, DD, UD]; DD and UD of row 0 are 0.
-
-    Raises:
-        ValueError: If ``row31`` does not have shape (31,).
+        (11, 3) float32, seconds, raw; channels H, DD, UD; row t = 0 has DD = UD = 0.
     """
-    arr = np.asarray(row31, dtype=np.float32)
-    if arr.shape != (31,):
-        raise ValueError(f"Expected row31 with shape (31,), got {arr.shape}.")
-
-    seq = np.zeros((N_KEYS, N_CHANNELS), dtype=np.float32)
-    seq[0, 0] = arr[0]
-    for t in range(1, N_KEYS):
-        base = 1 + (t - 1) * 3
-        seq[t, 1] = arr[base]  # DD
-        seq[t, 2] = arr[base + 1]  # UD
-        seq[t, 0] = arr[base + 2]  # H
+    seq = np.zeros((11, 3), dtype=np.float32)
+    for t, key in enumerate(KEYS):
+        seq[t, 0] = float(row[f"H.{key}"])
+        if t > 0:
+            prev_key = KEYS[t - 1]
+            seq[t, 1] = float(row[f"DD.{prev_key}.{key}"])
+            seq[t, 2] = float(row[f"UD.{prev_key}.{key}"])
     return seq
 
 
-def to_flat31(seq: np.ndarray) -> np.ndarray:
-    """Inverse of `to_sequence`: (11, 3) -> (31,) in CMU_TIMING_COLUMNS order.
+def to_flat31(X: np.ndarray) -> np.ndarray:
+    """Converts standard sequences back to the CMU flat31 order.
 
     Args:
-        seq: (11, 3) float32 array, seconds, raw or normalized, channels [H, DD, UD].
+        X: (11, 3) or (N, 11, 3) float32, seconds, raw.
 
     Returns:
-        (31,) float32 array in CMU_TIMING_COLUMNS order.
-
-    Raises:
-        ValueError: If ``seq`` does not have shape (11, 3).
-    """
-    arr = np.asarray(seq, dtype=np.float32)
-    if arr.shape != (N_KEYS, N_CHANNELS):
-        raise ValueError(f"Expected seq with shape ({N_KEYS}, {N_CHANNELS}), got {arr.shape}.")
-
-    flat = np.empty((31,), dtype=np.float32)
-    flat[0] = arr[0, 0]
-    for t in range(1, N_KEYS):
-        base = 1 + (t - 1) * 3
-        flat[base] = arr[t, 1]  # DD
-        flat[base + 1] = arr[t, 2]  # UD
-        flat[base + 2] = arr[t, 0]  # H
-    return flat
-
-
-def fit_norm_stats(X_train: np.ndarray, clip: float = 5.0) -> dict[str, Any]:
-    """Computes per-(t, channel) mean and std from CMU TRAIN users only.
-
-    Args:
-        X_train: (N, 11, 3) float32 array, seconds, raw (not normalized).
-        clip: Symmetric z-score clipping bound (default 5.0).
-
-    Returns:
-        Dictionary with keys ``mean``, ``std``, ``clip``, ``computed_on``, and
-        ``n_samples`` matching the norm_stats.json schema.
-
-    Raises:
-        ValueError: If ``X_train`` is not 3D with trailing shape (11, 3) or is empty.
-    """
-    arr = np.asarray(X_train, dtype=np.float32)
-    if arr.ndim != 3 or arr.shape[1:] != (N_KEYS, N_CHANNELS) or arr.shape[0] == 0:
-        raise ValueError(
-            f"Expected non-empty X_train with shape (N, {N_KEYS}, {N_CHANNELS}), got {arr.shape}."
-        )
-
-    mean = arr.mean(axis=0, dtype=np.float64)
-    std = arr.std(axis=0, dtype=np.float64)
-
-    logger.info("Fitted normalization stats on %d training samples.", arr.shape[0])
-    return {
-        "mean": mean.tolist(),
-        "std": std.tolist(),
-        "clip": float(clip),
-        "computed_on": "cmu_train_users",
-        "n_samples": int(arr.shape[0]),
-    }
-
-
-def normalize(X: np.ndarray, stats: dict[str, Any]) -> np.ndarray:
-    """Applies cell-wise z-score normalization and clipping to raw sequences.
-
-    Cells with zero std (DD and UD at t=0) use divisor 1.0 so they remain 0.0.
-
-    Args:
-        X: (N, 11, 3) or (11, 3) float32 array, seconds, raw (not normalized).
-        stats: Normalization statistics dictionary produced by ``fit_norm_stats``.
-
-    Returns:
-        Normalized float32 array with the same shape as ``X``, clipped to
-        ``[-clip, clip]`` (unitless z-scores).
-
-    Raises:
-        ValueError: If ``X`` does not end with shape (11, 3).
+        (31,) or (N, 31) float32, seconds, in ``CMU_TIMING_COLUMNS`` order.
     """
     arr = np.asarray(X, dtype=np.float32)
-    if arr.shape[-2:] != (N_KEYS, N_CHANNELS):
-        raise ValueError(
-            f"Expected X with trailing shape ({N_KEYS}, {N_CHANNELS}), got {arr.shape}."
-        )
+    if arr.ndim == 2:
+        if arr.shape != (11, 3):
+            raise ValueError(f"Expected shape (11, 3), got {arr.shape}")
+        out = np.empty(31, dtype=np.float32)
+        out[0] = arr[0, 0]
+        for t in range(1, 11):
+            base = 1 + (t - 1) * 3
+            out[base] = arr[t, 1]
+            out[base + 1] = arr[t, 2]
+            out[base + 2] = arr[t, 0]
+        return out
 
+    if arr.ndim == 3:
+        if arr.shape[1:] != (11, 3):
+            raise ValueError(f"Expected shape (N, 11, 3), got {arr.shape}")
+        out = np.empty((arr.shape[0], 31), dtype=np.float32)
+        out[:, 0] = arr[:, 0, 0]
+        for t in range(1, 11):
+            base = 1 + (t - 1) * 3
+            out[:, base] = arr[:, t, 1]
+            out[:, base + 1] = arr[:, t, 2]
+            out[:, base + 2] = arr[:, t, 0]
+        return out
+
+    raise ValueError(f"Expected 2D or 3D array, got shape {arr.shape}")
+
+
+def normalize(X: np.ndarray, stats: dict) -> np.ndarray:
+    """Applies (x - mean) / std per (t, channel) cell, then clips to [-clip, clip].
+
+    Cells with std == 0 use a divisor of 1.
+
+    Args:
+        X: (N, 11, 3) float32, seconds, raw.
+        stats: Contents of ``norm_stats.json`` (keys ``mean``, ``std``, ``clip``, ...).
+
+    Returns:
+        (N, 11, 3) float32, normalized (unitless).
+    """
+    arr = np.asarray(X, dtype=np.float32)
     mean = np.asarray(stats["mean"], dtype=np.float32)
     std = np.asarray(stats["std"], dtype=np.float32)
     clip = float(stats["clip"])
-
-    safe_std = np.where(std == 0.0, np.float32(1.0), std)
-    z = (arr - mean) / safe_std
-    return np.clip(z, -clip, clip).astype(np.float32)
+    safe_std = np.where(std == 0, np.float32(1.0), std)
+    normed = (arr - mean) / safe_std
+    return np.clip(normed, -clip, clip).astype(np.float32)
