@@ -1,0 +1,16 @@
+{
+  "run_id": "grid_h64_l1_m05",
+  "split": "val",
+  "k_enroll": 10,
+  "eer": 0.115,
+  "threshold": 0.5099092721939087,
+  "far": 0.115,
+  "frr": 0.115,
+  "auc": 0.952144,
+  "eer_per_user_mean": 0.08800000000000002,
+  "eer_per_user_std": 0.04433959855479074,
+  "n_genuine": 1000,
+  "n_zero_effort": 1000,
+  "attacks": {},
+  "created": "2026-12-15T18:54:23"
+}

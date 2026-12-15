@@ -1,0 +1,16 @@
+{
+  "run_id": "grid_h128_l2_m02",
+  "split": "val",
+  "k_enroll": 10,
+  "eer": 0.15900000000000003,
+  "threshold": 0.7252973914146423,
+  "far": 0.159,
+  "frr": 0.159,
+  "auc": 0.8933040000000001,
+  "eer_per_user_mean": 0.15100000000000002,
+  "eer_per_user_std": 0.09430800602281865,
+  "n_genuine": 1000,
+  "n_zero_effort": 1000,
+  "attacks": {},
+  "created": "2026-12-15T18:49:16"
+}

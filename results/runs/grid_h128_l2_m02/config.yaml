@@ -1,0 +1,34 @@
+run_id: grid_h128_l2_m02
+seed: 42
+kind: siamese
+data:
+  k_enroll: 10
+model:
+  encoder: lstm
+  hidden: 128
+  layers: 2
+  dropout: 0.5
+  emb_dim: 32
+  bidirectional: false
+  pooling: last
+loss:
+  type: triplet_all
+  margin: 0.2
+train:
+  device: auto
+  lr: 0.001
+  weight_decay: 0.001
+  P: 16
+  K: 8
+  steps_per_epoch: 200
+  max_epochs: 100
+  patience: 10
+defense:
+  enabled: false
+  forgery_file: forgery_stat_train.npz
+  ratio: 0.25
+  lambda: 1.0
+  margin: 0.2
+eval:
+  protocol: ours
+  attacks: []

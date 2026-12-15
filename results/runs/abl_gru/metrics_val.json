@@ -1,0 +1,16 @@
+{
+  "run_id": "abl_gru",
+  "split": "val",
+  "k_enroll": 10,
+  "eer": 0.153,
+  "threshold": 0.570396065711975,
+  "far": 0.153,
+  "frr": 0.153,
+  "auc": 0.9126919999999998,
+  "eer_per_user_mean": 0.13200000000000003,
+  "eer_per_user_std": 0.06712674578735364,
+  "n_genuine": 1000,
+  "n_zero_effort": 1000,
+  "attacks": {},
+  "created": "2026-12-15T19:17:00"
+}
