@@ -69,9 +69,10 @@ class ForgeryMixSampler:
 
         self.ratio = float(ratio)
         self._rng = np.random.default_rng(seed)
-        self._user_pools: dict[str, np.ndarray] = {}
-        for user in set(targets_arr.tolist()):
-            self._user_pools[str(user)] = np.flatnonzero(targets_arr == user).astype(np.int64)
+        self._user_pools: dict[str, np.ndarray] = {
+            str(user): np.flatnonzero(targets_arr == user).astype(np.int64)
+            for user in np.unique(targets_arr)
+        }
 
     def sample(self, batch_subjects: np.ndarray) -> np.ndarray:
         """Selects forgeries for a batch.
@@ -91,10 +92,9 @@ class ForgeryMixSampler:
         if batch_size == 0 or target_count <= 0:
             return np.empty((0,), dtype=np.int64)
 
+        # np.unique gives a fixed order, so a seed always yields the same forgeries.
         candidate_pools = [
-            self._user_pools[str(u)]
-            for u in set(subj_arr.tolist())
-            if str(u) in self._user_pools and self._user_pools[str(u)].size > 0
+            self._user_pools[str(u)] for u in np.unique(subj_arr) if str(u) in self._user_pools
         ]
         if not candidate_pools:
             return np.empty((0,), dtype=np.int64)
