@@ -122,7 +122,7 @@ class SiameseVerifier(Verifier):
         Returns:
             The loaded verifier on CPU.
         """
-        checkpoint = torch.load(Path(run_dir) / "model.pt", map_location="cpu", weights_only=False)
+        checkpoint = torch.load(Path(run_dir) / "model.pt", map_location="cpu", weights_only=True)
         model_cfg = checkpoint["model_cfg"]
         norm_stats = checkpoint["norm_stats"]
         encoder = build_encoder(model_cfg)
