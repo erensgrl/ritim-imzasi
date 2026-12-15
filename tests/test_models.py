@@ -1,6 +1,4 @@
-"""Unit tests for B4 Siamese components: PKSampler, encoders, losses, and SiameseVerifier."""
-
-from __future__ import annotations
+"""Unit tests for model components (B4, B6; contract 5.3 and 8)."""
 
 from pathlib import Path
 
@@ -8,34 +6,10 @@ import numpy as np
 import pytest
 import torch
 
-import src.data.sequence as seq_mod
-import src.models.siamese as siamese_mod
 from src.data.samplers import PKSampler
 from src.models.encoders import build_encoder
 from src.models.losses import batch_hard_triplet_loss, contrastive_loss
 from src.models.siamese import SiameseVerifier
-
-
-def _fallback_normalize(X: np.ndarray, stats: dict) -> np.ndarray:
-    mean = np.asarray(stats["mean"], dtype=np.float32)
-    std = np.asarray(stats["std"], dtype=np.float32)
-    clip = float(stats["clip"])
-    safe_std = np.where(std == 0, np.float32(1.0), std)
-    return np.clip((X - mean) / safe_std, -clip, clip).astype(np.float32)
-
-
-@pytest.fixture(autouse=True)
-def _ensure_normalize(monkeypatch: pytest.MonkeyPatch) -> None:
-    probe = np.zeros((2, 11, 3), dtype=np.float32)
-    dummy_stats = {
-        "mean": np.zeros((11, 3), dtype=np.float32).tolist(),
-        "std": np.ones((11, 3), dtype=np.float32).tolist(),
-        "clip": 5.0,
-    }
-    try:
-        seq_mod.normalize(probe, dummy_stats)
-    except NotImplementedError:
-        monkeypatch.setattr(siamese_mod, "normalize", _fallback_normalize)
 
 
 def test_pk_sampler_yields_p_by_k_batches() -> None:
@@ -157,3 +131,29 @@ def test_siamese_verifier_enroll_score_and_save_load(tmp_path: Path) -> None:
     loaded = SiameseVerifier.load(tmp_path)
     scores_after = loaded.score(template, probe_x)
     np.testing.assert_allclose(scores_before, scores_after, rtol=1e-6, atol=1e-6)
+
+
+@pytest.mark.parametrize("loss_type", ["triplet", "contrastive"])
+def test_losses_decrease_in_50_steps(loss_type: str) -> None:
+    """Contract 8: on a small fixed batch, 50 Adam steps reduce each metric loss."""
+    torch.manual_seed(0)
+    model_cfg = {"encoder": "lstm", "hidden": 16, "layers": 1, "dropout": 0.0, "emb_dim": 8}
+    encoder = build_encoder(model_cfg)
+    optimizer = torch.optim.Adam(encoder.parameters(), lr=0.01)
+    loss_fn = batch_hard_triplet_loss if loss_type == "triplet" else contrastive_loss
+
+    gen = torch.Generator().manual_seed(1)
+    centers = torch.randn(4, 1, 11, 3, generator=gen)
+    x = (centers + 0.3 * torch.randn(4, 8, 11, 3, generator=gen)).reshape(32, 11, 3)
+    labels = torch.arange(4).repeat_interleave(8)
+
+    losses = []
+    for _ in range(50):
+        optimizer.zero_grad()
+        loss = loss_fn(encoder(x), labels, margin=0.5)
+        loss.backward()
+        optimizer.step()
+        losses.append(float(loss.detach()))
+
+    assert all(np.isfinite(losses))
+    assert losses[-1] < losses[0]
