@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <title>Ritim İmzası — Veri Toplayıcı</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main>
+  <h1>Ritim İmzası — Veri Toplayıcı</h1>
+  <p>Yalnızca tuş zamanlamaları kaydedilir; ad saklanmaz, kimlik anonimdir.</p>
+
+  <div>
+    <label>Katılımcı:
+      <select id="uid"></select>
+    </label>
+    <label>Mod:
+      <select id="mode">
+        <option value="genuine">Gerçek</option>
+        <option value="mimic">Taklit</option>
+      </select>
+    </label>
+    <label id="target-wrap" class="hidden">Hedef:
+      <select id="target"></select>
+    </label>
+    <button id="start">Başla</button>
+  </div>
+
+  <p>Parola: <span class="password-hint">.tie5Roanl</span> ve ardından <b>Enter</b></p>
+
+  <div id="mimic-panel" class="hidden">
+    <button id="play">Hedefin ritmini oynat</button>
+    <label><input type="checkbox" id="sound" checked> Ses</label>
+  </div>
+
+  <div class="keyboard" id="keyboard"></div>
+  <input type="password" id="typing" autocomplete="off" disabled
+         placeholder="Başla'ya basın, sonra parolayı yazıp Enter'a basın">
+  <div class="status" id="status"></div>
+  <div class="counter" id="counter"></div>
+</main>
+<script src="/static/recorder.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>
