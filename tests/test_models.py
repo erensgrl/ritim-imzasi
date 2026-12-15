@@ -6,9 +6,10 @@ import numpy as np
 import pytest
 import torch
 
-from src.data.samplers import PKSampler
+from src.data.samplers import ForgeryMixSampler, PKSampler
 from src.models.encoders import build_encoder
 from src.models.losses import (
+    adversarial_triplet_loss,
     batch_all_triplet_loss,
     batch_hard_triplet_loss,
     contrastive_loss,
@@ -221,3 +222,77 @@ def test_batch_all_triplet_has_gradient_from_collapsed_start() -> None:
     assert emb.grad is not None
     assert torch.isfinite(emb.grad).all()
     assert float(emb.grad.abs().sum()) > 0.0
+
+
+def test_forgery_mix_sampler_selects_only_batch_targets_and_is_seeded() -> None:
+    """B6: forgeries target only users in the batch; ratio sets the count; seed fixes them."""
+    forgery_targets = np.array(["s001", "s001", "s002", "s003", "s003", "s003"])
+    batch_subjects = np.array(["s001", "s001", "s002", "s002"])
+
+    picked = ForgeryMixSampler(forgery_targets, ratio=0.5, seed=123).sample(batch_subjects)
+    again = ForgeryMixSampler(forgery_targets, ratio=0.5, seed=123).sample(batch_subjects)
+
+    assert picked.shape == (2,)
+    assert picked.dtype == np.int64
+    assert set(forgery_targets[picked].tolist()) <= {"s001", "s002"}
+    np.testing.assert_array_equal(picked, again)
+
+
+def test_forgery_mix_sampler_empty_cases() -> None:
+    sampler = ForgeryMixSampler(np.array(["s001", "s002"]), ratio=0.25, seed=0)
+    assert sampler.sample(np.array(["s009"] * 8)).shape == (0,)
+    assert ForgeryMixSampler(np.array(["s001"]), ratio=0.0, seed=0).sample(
+        np.array(["s001"] * 8)
+    ).shape == (0,)
+
+
+def test_adversarial_triplet_loss_matches_bruteforce() -> None:
+    """B6: mean of positive hinge terms over all (a, p, f) with f targeting a's user."""
+    gen = torch.Generator().manual_seed(7)
+    emb = torch.nn.functional.normalize(torch.randn(6, 4, generator=gen), dim=1)
+    labels = torch.tensor([0, 0, 0, 1, 1, 2])
+    forg = torch.nn.functional.normalize(torch.randn(4, 4, generator=gen), dim=1)
+    forg_labels = torch.tensor([0, 1, 1, 2])
+    margin = 0.5
+
+    terms = []
+    for a in range(6):
+        for p in range(6):
+            if p == a or labels[p] != labels[a]:
+                continue
+            for f in range(4):
+                if forg_labels[f] != labels[a]:
+                    continue
+                d_ap = torch.linalg.norm(emb[a] - emb[p])
+                d_af = torch.linalg.norm(emb[a] - forg[f])
+                terms.append(float(torch.relu(margin + d_ap - d_af)))
+    active = [t for t in terms if t > 1e-16]
+    expected = sum(active) / max(len(active), 1)
+
+    got = adversarial_triplet_loss(emb, labels, forg, forg_labels, margin=margin)
+    assert float(got) == pytest.approx(expected, rel=1e-4, abs=1e-6)
+
+
+def test_adversarial_triplet_loss_penalizes_close_forgeries() -> None:
+    """B6: forgeries near their target cost more than far ones; gradient reaches them."""
+    labels = torch.tensor([0, 0, 1, 1])
+    forg_labels = torch.tensor([0, 1])
+    emb = torch.nn.functional.normalize(
+        torch.tensor(
+            [[1.0, 0.05, 0, 0], [0.98, -0.05, 0, 0], [0, 0.05, 1.0, 0], [0, -0.05, 0.98, 0]]
+        ),
+        dim=1,
+    )
+    far = torch.nn.functional.normalize(torch.tensor([[0.0, 0, 0, 1], [0.0, 0, 0, -1]]), dim=1)
+    close_raw = torch.tensor([[0.99, 0.02, 0, 0], [0, 0.02, 0.99, 0]], requires_grad=True)
+    close = torch.nn.functional.normalize(close_raw, dim=1)
+
+    loss_far = adversarial_triplet_loss(emb, labels, far, forg_labels, margin=0.3)
+    loss_close = adversarial_triplet_loss(emb, labels, close, forg_labels, margin=0.3)
+    assert float(loss_far) == pytest.approx(0.0, abs=1e-6)
+    assert float(loss_close.detach()) > 0.0
+    loss_close.backward()
+    assert close_raw.grad is not None and float(close_raw.grad.abs().sum()) > 0.0
+
+    no_forgery = adversarial_triplet_loss(emb, labels, far[:0], forg_labels[:0], margin=0.3)
+    assert float(no_forgery) == 0.0
