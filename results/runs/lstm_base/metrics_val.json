@@ -2,15 +2,15 @@
   "run_id": "lstm_base",
   "split": "val",
   "k_enroll": 10,
-  "eer": 0.249,
-  "threshold": 0.5749510526657104,
-  "far": 0.249,
-  "frr": 0.249,
-  "auc": 0.827646,
-  "eer_per_user_mean": 0.254,
-  "eer_per_user_std": 0.13832570260078203,
+  "eer": 0.15800000000000003,
+  "threshold": 0.7284566164016724,
+  "far": 0.158,
+  "frr": 0.158,
+  "auc": 0.907116,
+  "eer_per_user_mean": 0.136,
+  "eer_per_user_std": 0.10589617556833675,
   "n_genuine": 1000,
   "n_zero_effort": 1000,
   "attacks": {},
-  "created": "2026-12-15T17:45:46"
+  "created": "2026-12-15T18:50:53"
 }

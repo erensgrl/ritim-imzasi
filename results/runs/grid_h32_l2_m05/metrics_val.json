@@ -1,0 +1,16 @@
+{
+  "run_id": "grid_h32_l2_m05",
+  "split": "val",
+  "k_enroll": 10,
+  "eer": 0.15000000000000002,
+  "threshold": 0.5584023594856262,
+  "far": 0.15,
+  "frr": 0.15,
+  "auc": 0.909214,
+  "eer_per_user_mean": 0.13799999999999998,
+  "eer_per_user_std": 0.09303762679690405,
+  "n_genuine": 1000,
+  "n_zero_effort": 1000,
+  "attacks": {},
+  "created": "2026-12-15T18:53:21"
+}
