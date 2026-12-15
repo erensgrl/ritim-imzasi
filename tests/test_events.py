@@ -1,16 +1,16 @@
-"""Tests for src.data.events.events_to_sequence (contract 4.1, 5.7, 8)."""
+"""Tests for src.data.events.events_to_sequence (C1; contract 4.1, 4.5, 5.7 and 8)."""
 
-from __future__ import annotations
+import random
 
 import numpy as np
 import pandas as pd
 import pytest
 
 from src.data.events import EXPECTED_KEYS, events_to_sequence
+from src.data.sequence import KEYS, to_sequence
 
-# CMU column names per row t (contract 4.1 table): (H, DD, UD); row 0 has no DD/UD.
-_CMU_NAMES = ["period", "t", "i", "e", "five", "Shift.r", "o", "a", "n", "l", "Return"]
-_BROWSER = [
+# Browser (event.key, event.code) for each row t of the standard sequence (contract 4.1).
+BROWSER: list[tuple[str, str]] = [
     (".", "Period"),
     ("t", "KeyT"),
     ("i", "KeyI"),
@@ -26,39 +26,25 @@ _BROWSER = [
 
 
 def _make_row(h: list[float], dd: list[float]) -> pd.Series:
-    """Builds a CMU-like row with 31 timing columns; UD derived as DD(t) - H(t-1)."""
+    """CMU-like row with the 31 timing columns; UD(t) = DD(t) - H(t-1)."""
     row: dict[str, float] = {"H.period": h[0]}
     for t in range(1, 11):
-        prev, cur = _CMU_NAMES[t - 1], _CMU_NAMES[t]
+        prev, cur = KEYS[t - 1], KEYS[t]
         row[f"DD.{prev}.{cur}"] = dd[t]
         row[f"UD.{prev}.{cur}"] = dd[t] - h[t - 1]
         row[f"H.{cur}"] = h[t]
     return pd.Series(row)
 
 
-def _reference_sequence(row: pd.Series) -> np.ndarray:
-    """Local stand-in for B1's to_sequence(row), built from the contract 4.1 table.
-
-    Returns:
-        (11, 3) float32, seconds, raw.
-    """
-    seq = np.zeros((11, 3), dtype=np.float64)
-    seq[0, 0] = row["H.period"]
-    for t in range(1, 11):
-        prev, cur = _CMU_NAMES[t - 1], _CMU_NAMES[t]
-        seq[t] = [row[f"H.{cur}"], row[f"DD.{prev}.{cur}"], row[f"UD.{prev}.{cur}"]]
-    return seq.astype(np.float32)
-
-
 def _events_from_row(row: pd.Series, with_shift: bool = True) -> list[dict]:
-    """Builds a synthetic browser event list (ms) reproducing a CMU row."""
-    ref = _reference_sequence(row).astype(np.float64)
+    """Browser event list (contract 4.5) that reproduces a CMU row."""
+    seq = to_sequence(row).astype(np.float64)
     events: list[dict] = []
     down_ms = 0.0
-    for t, (key, code) in enumerate(_BROWSER):
+    for t, (key, code) in enumerate(BROWSER):
         if t > 0:
-            down_ms += ref[t, 1] * 1000.0
-        up_ms = down_ms + ref[t, 0] * 1000.0
+            down_ms += seq[t, 1] * 1000.0
+        up_ms = down_ms + seq[t, 0] * 1000.0
         if with_shift and key == "R":
             events.append(
                 {"key": "Shift", "code": "ShiftLeft", "type": "down", "t_ms": down_ms - 40}
@@ -93,21 +79,21 @@ def rollover_row() -> pd.Series:
 
 
 @pytest.mark.parametrize("row_name", ["normal_row", "rollover_row"])
-def test_matches_reference_sequence(row_name: str, request: pytest.FixtureRequest) -> None:
+def test_matches_to_sequence(row_name: str, request: pytest.FixtureRequest) -> None:
     row = request.getfixturevalue(row_name)
     out = events_to_sequence(_events_from_row(row))
-    np.testing.assert_allclose(out, _reference_sequence(row), atol=1e-6)
+    np.testing.assert_allclose(out, to_sequence(row), atol=1e-6)
 
 
-def test_matches_b1_to_sequence_when_available(normal_row: pd.Series) -> None:
-    try:
-        from src.data.sequence import to_sequence
-
-        expected = to_sequence(normal_row)
-    except (ImportError, NotImplementedError):
-        pytest.skip("B1 to_sequence not implemented yet; local reference covers the format.")
-    out = events_to_sequence(_events_from_row(normal_row))
-    np.testing.assert_allclose(out, np.asarray(expected, dtype=np.float32), atol=1e-6)
+def test_random_rows_match_to_sequence() -> None:
+    rng = np.random.default_rng(0)
+    for _ in range(50):
+        h = rng.uniform(0.01, 0.3, 11).tolist()
+        dd = [0.0, *rng.uniform(0.01, 1.0, 10).tolist()]
+        row = _make_row(h, dd)
+        np.testing.assert_allclose(
+            events_to_sequence(_events_from_row(row)), to_sequence(row), atol=1e-6
+        )
 
 
 def test_shape_dtype_and_consistency(rollover_row: pd.Series) -> None:
@@ -121,7 +107,21 @@ def test_shape_dtype_and_consistency(rollover_row: pd.Series) -> None:
 
 def test_without_shift_events(normal_row: pd.Series) -> None:
     out = events_to_sequence(_events_from_row(normal_row, with_shift=False))
-    np.testing.assert_allclose(out, _reference_sequence(normal_row), atol=1e-6)
+    np.testing.assert_allclose(out, to_sequence(normal_row), atol=1e-6)
+
+
+def test_unsorted_input_gives_same_result(normal_row: pd.Series) -> None:
+    events = _events_from_row(normal_row)
+    shuffled = events.copy()
+    random.Random(0).shuffle(shuffled)
+    np.testing.assert_array_equal(events_to_sequence(shuffled), events_to_sequence(events))
+
+
+def test_auto_repeat_keydown_is_ignored(normal_row: pd.Series) -> None:
+    events = _events_from_row(normal_row)
+    enter_down = next(e for e in events if e["key"] == "Enter" and e["type"] == "down")
+    events.append({**enter_down, "t_ms": enter_down["t_ms"] + 30.0})
+    np.testing.assert_allclose(events_to_sequence(events), to_sequence(normal_row), atol=1e-6)
 
 
 def test_backspace_raises(normal_row: pd.Series) -> None:
@@ -151,6 +151,14 @@ def test_wrong_order_raises(normal_row: pd.Series) -> None:
         events_to_sequence(events)
 
 
+def test_key_pressed_twice_raises(normal_row: pd.Series) -> None:
+    events = _events_from_row(normal_row)
+    a_up = next(e for e in events if e["key"] == "a" and e["type"] == "up")
+    events.append({**a_up, "type": "down", "t_ms": a_up["t_ms"] + 10.0})
+    with pytest.raises(ValueError, match="more than once"):
+        events_to_sequence(events)
+
+
 def test_missing_up_raises(normal_row: pd.Series) -> None:
     events = [
         e for e in _events_from_row(normal_row) if not (e["key"] == "a" and e["type"] == "up")
@@ -171,6 +179,11 @@ def test_wrong_key_count_raises(normal_row: pd.Series) -> None:
     events = [e for e in _events_from_row(normal_row) if e["key"] != "Enter"]
     with pytest.raises(ValueError, match="Expected 11 keys"):
         events_to_sequence(events)
+
+
+def test_malformed_event_raises() -> None:
+    with pytest.raises(ValueError):
+        events_to_sequence([{"key": ".", "type": "down"}])
 
 
 def test_expected_keys_constant() -> None:

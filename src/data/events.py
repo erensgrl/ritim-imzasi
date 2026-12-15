@@ -1,9 +1,9 @@
-"""Convert raw browser keystroke events into the standard (11, 3) sequence.
+"""Browser event -> standard sequence converter (C1, contract 5.7).
 
-See the technical contract, sections 4.1 (standard sequence), 4.5 (raw JSON) and 5.7.
+Converts the raw keydown/keyup events of one attempt (contract 4.5) into the standard
+(11, 3) sequence of contract 4.1. ``EXPECTED_KEYS`` is a shared constant fixed by the repo
+skeleton; do not change it.
 """
-
-from __future__ import annotations
 
 import logging
 
@@ -11,33 +11,22 @@ import numpy as np
 
 logger = logging.getLogger(__name__)
 
-EXPECTED_KEYS = [
-    ".",
-    "t",
-    "i",
-    "e",
-    "5",
-    "r",
-    "o",
-    "a",
-    "n",
-    "l",
-    "Enter",
-]  # compared with key.lower(), except Enter
+# Compared with key.lower(), except "Enter".
+EXPECTED_KEYS: list[str] = [".", "t", "i", "e", "5", "r", "o", "a", "n", "l", "Enter"]
 
-_IGNORED_KEYS = {"shift"}
-_REJECTED_KEYS = {"backspace"}
-_VALID_TYPES = {"down", "up"}
+_IGNORED_KEYS: frozenset[str] = frozenset({"shift"})
+_REJECTED_KEYS: frozenset[str] = frozenset({"backspace"})
+_VALID_TYPES: frozenset[str] = frozenset({"down", "up"})
 
 
 def _normalize_key(key: str) -> str:
-    """Maps a browser `event.key` to the spelling used in EXPECTED_KEYS.
+    """Maps a browser ``event.key`` to the spelling of ``EXPECTED_KEYS``.
 
     Args:
-        key: Raw `event.key` value, e.g. "R", "r", "Enter".
+        key: Raw ``event.key``, e.g. ``"R"``, ``"r"`` or ``"Enter"``.
 
     Returns:
-        Lower-cased key, except "Enter" which keeps its capitalisation.
+        The lower-cased key, except ``"Enter"``, which keeps its capital letter.
     """
     lowered = key.lower()
     return "Enter" if lowered == "enter" else lowered
@@ -46,26 +35,31 @@ def _normalize_key(key: str) -> str:
 def events_to_sequence(events: list[dict]) -> np.ndarray:
     """Browser keydown/keyup events -> (11, 3) float32 raw, seconds. Shift events are ignored.
 
-    Each event is a dict with at least ``key`` (str), ``type`` ("down" | "up") and
-    ``t_ms`` (float, milliseconds). The password has no repeated characters, so every
-    down/up pair is matched by key name. Rollover (pressing the next key before releasing
-    the previous one) is allowed and yields a negative UD.
+    Events are processed in time order and every down/up pair is matched by key name (the
+    password has no repeated character). Rollover, i.e. pressing the next key before
+    releasing the previous one, is allowed and gives a negative UD. A second keydown of a
+    key that is still held is the browser's auto-repeat and is ignored.
 
     Args:
-        events: Raw events of one attempt, as recorded by the browser (contract 4.5).
+        events: Dicts with ``key``, ``code``, ``type`` (``"down"`` | ``"up"``) and ``t_ms``
+            (milliseconds since the first event), as in contract 4.5.
 
     Returns:
-        X: (11, 3) float32, seconds, raw (not normalized). Columns are H, DD, UD.
-            Row t=0 has DD = UD = 0 and UD(t) = DD(t) - H(t-1) for t = 1..10.
+        (11, 3) float32, seconds, raw; channels H, DD, UD. Row t = 0 has DD = UD = 0 and
+        UD(t) = DD(t) - H(t-1) for t = 1..10.
 
     Raises:
-        ValueError: on wrong key, Backspace, missing down/up, or a different key count.
+        ValueError: On a wrong key, Backspace, a missing down/up or a different key count.
     """
     downs: dict[str, float] = {}
     ups: dict[str, float] = {}
     down_order: list[str] = []
 
-    ordered = sorted(events, key=lambda e: float(e["t_ms"]))  # stable: keeps ties in input order
+    try:
+        ordered = sorted(events, key=lambda e: float(e["t_ms"]))  # stable for equal times
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ValueError("Every event needs a numeric 't_ms'.") from exc
+
     for event in ordered:
         try:
             raw_key = str(event["key"])
@@ -78,7 +72,7 @@ def events_to_sequence(events: list[dict]) -> np.ndarray:
         if lowered in _IGNORED_KEYS:
             continue
         if lowered in _REJECTED_KEYS:
-            raise ValueError("Backspace pressed; attempt must be retyped.")
+            raise ValueError("Backspace pressed; the attempt must be typed again.")
         if kind not in _VALID_TYPES:
             raise ValueError(f"Unknown event type {kind!r}.")
 
@@ -88,6 +82,9 @@ def events_to_sequence(events: list[dict]) -> np.ndarray:
 
         if kind == "down":
             if key in downs:
+                if key not in ups:
+                    logger.debug("Auto-repeat of %r ignored", raw_key)
+                    continue
                 raise ValueError(f"Key {raw_key!r} pressed more than once.")
             downs[key] = t_s
             down_order.append(key)
@@ -114,6 +111,5 @@ def events_to_sequence(events: list[dict]) -> np.ndarray:
     seq = np.zeros((len(EXPECTED_KEYS), 3), dtype=np.float64)
     seq[:, 0] = up_t - down_t  # H
     seq[1:, 1] = down_t[1:] - down_t[:-1]  # DD
-    seq[1:, 2] = down_t[1:] - up_t[:-1]  # UD, may be negative
-    logger.debug("Converted %d events into a sequence.", len(events))
+    seq[1:, 2] = down_t[1:] - up_t[:-1]  # UD, negative on rollover
     return seq.astype(np.float32)
