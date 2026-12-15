@@ -1,0 +1,16 @@
+{
+  "run_id": "manhattan",
+  "split": "val",
+  "k_enroll": 5,
+  "eer": 0.218,
+  "threshold": -109.24927670338826,
+  "far": 0.218,
+  "frr": 0.218,
+  "auc": 0.867316,
+  "eer_per_user_mean": 0.198,
+  "eer_per_user_std": 0.11142710621747295,
+  "n_genuine": 1000,
+  "n_zero_effort": 1000,
+  "attacks": {},
+  "created": "2026-12-15T19:21:55"
+}

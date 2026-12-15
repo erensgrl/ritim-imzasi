@@ -1,0 +1,16 @@
+{
+  "run_id": "mahalanobis",
+  "split": "test",
+  "k_enroll": 10,
+  "eer": 0.15818181818181817,
+  "threshold": -7.9881213820602,
+  "far": 0.13818181818181818,
+  "frr": 0.17909090909090908,
+  "auc": 0.9183520661157025,
+  "eer_per_user_mean": 0.11499999999999999,
+  "eer_per_user_std": 0.06164414002968978,
+  "n_genuine": 2200,
+  "n_zero_effort": 550,
+  "attacks": {},
+  "created": "2026-12-15T19:22:15"
+}

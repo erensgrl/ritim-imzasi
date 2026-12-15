@@ -1,0 +1,16 @@
+{
+  "run_id": "abl_triplet_hard",
+  "split": "test",
+  "k_enroll": 10,
+  "eer": 0.2324055368499813,
+  "threshold": 0.9999996716325933,
+  "far": 0.13636363636363635,
+  "frr": 0.385,
+  "auc": 0.8437867768595041,
+  "eer_per_user_mean": 0.20074179037336934,
+  "eer_per_user_std": 0.11919262823720228,
+  "n_genuine": 2200,
+  "n_zero_effort": 550,
+  "attacks": {},
+  "created": "2026-12-15T19:22:26"
+}

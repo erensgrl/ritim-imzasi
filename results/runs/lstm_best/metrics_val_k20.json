@@ -1,0 +1,16 @@
+{
+  "run_id": "lstm_best",
+  "split": "val",
+  "k_enroll": 20,
+  "eer": 0.117,
+  "threshold": 0.6504768133163452,
+  "far": 0.117,
+  "frr": 0.117,
+  "auc": 0.937144,
+  "eer_per_user_mean": 0.08800000000000001,
+  "eer_per_user_std": 0.07460562981437795,
+  "n_genuine": 1000,
+  "n_zero_effort": 1000,
+  "attacks": {},
+  "created": "2026-12-15T19:21:57"
+}
