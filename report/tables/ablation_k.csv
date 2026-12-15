@@ -1,0 +1,7 @@
+run_id,method,k,val_eer,test_eer
+lstm_best,Siamese LSTM,5,0.11099999999999999,0.1681818181818182
+lstm_best,Siamese LSTM,10,0.11299999999999999,0.14181818181818184
+lstm_best,Siamese LSTM,20,0.117,0.12636363636363634
+manhattan,Manhattan (ölçekli),5,0.218,0.08909090909090911
+manhattan,Manhattan (ölçekli),10,0.233,0.11409090909090913
+manhattan,Manhattan (ölçekli),20,0.23299999999999998,0.1172727272727273
