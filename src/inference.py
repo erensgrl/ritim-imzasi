@@ -1,23 +1,48 @@
-"""Model access for the demo. Owner: B7 (Ayberk). Contract section 5.8.
+"""Demo model wrapper (B7, contract 5.8). Skeleton: bodies are written by the owner.
 
-The demo app talks to the model only through DemoModel. CPU only.
+The demo app reaches the model only through :class:`DemoModel`.
 """
 
-from typing import Any
+from pathlib import Path
+
+from src.utils.paths import DEMO_THRESHOLD_FILE, RESULTS_RUNS
 
 
 class DemoModel:
+    """CPU-only wrapper around the frozen ``lstm_best`` model and the demo threshold."""
+
     def __init__(
         self,
-        run_dir: str = "results/runs/lstm_best",
-        threshold_path: str = "demo/threshold.json",
+        run_dir: Path = RESULTS_RUNS / "lstm_best",
+        threshold_path: Path = DEMO_THRESHOLD_FILE,
     ) -> None:
-        raise NotImplementedError("B7")
+        """Loads the model and the threshold (CPU only).
 
-    def enroll(self, attempts: list[list[dict]]) -> Any:
-        """10 event lists (see src.data.events) -> template."""
-        raise NotImplementedError("B7")
+        Args:
+            run_dir: Run folder of the frozen model.
+            threshold_path: ``demo/threshold.json`` written by A6.
+        """
+        raise NotImplementedError
 
-    def verify(self, template: Any, events: list[dict]) -> dict:
-        """One event list -> {"score": float, "threshold": float, "accept": bool}."""
-        raise NotImplementedError("B7")
+    def enroll(self, attempts: list[list[dict]]) -> object:
+        """Builds a template from 10 browser event lists.
+
+        Args:
+            attempts: 10 event lists in the contract 4.5 format.
+
+        Returns:
+            Template object.
+        """
+        raise NotImplementedError
+
+    def verify(self, template: object, events: list[dict]) -> dict:
+        """Verifies one attempt.
+
+        Args:
+            template: Object returned by :meth:`enroll`.
+            events: One event list in the contract 4.5 format.
+
+        Returns:
+            {"score": float, "threshold": float, "accept": bool}.
+        """
+        raise NotImplementedError

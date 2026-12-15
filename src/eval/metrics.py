@@ -1,32 +1,57 @@
-"""Verification metrics. Owner: A3 (Ahmet). Contract sections 5.5 and 7.2."""
+"""Verification metrics (A3, contract 5.5 and 7.2). Skeleton: bodies come in A3."""
 
 import numpy as np
 import pandas as pd
 
 
 def compute_eer(genuine: np.ndarray, impostor: np.ndarray) -> tuple[float, float]:
-    """Equal error rate and its threshold (linear interpolation on the ROC curve).
+    """Equal error rate by linear interpolation on the ROC curve.
 
     Args:
-        genuine: Scores of genuine probes (higher = genuine).
-        impostor: Scores of impostor probes.
+        genuine: (G,) float64 genuine scores.
+        impostor: (I,) float64 impostor scores.
 
     Returns:
-        (eer, threshold)
+        (eer, threshold); accept if ``score >= threshold``.
     """
-    raise NotImplementedError("A3")
+    raise NotImplementedError
 
 
 def rates_at(genuine: np.ndarray, impostor: np.ndarray, tau: float) -> tuple[float, float]:
-    """(FAR, FRR) at threshold tau; accept if score >= tau."""
-    raise NotImplementedError("A3")
+    """False accept and false reject rates at a threshold.
+
+    Args:
+        genuine: (G,) float64 genuine scores.
+        impostor: (I,) float64 impostor scores.
+        tau: Threshold; accept if ``score >= tau``.
+
+    Returns:
+        (far, frr), each in [0, 1].
+    """
+    raise NotImplementedError
 
 
 def attack_success_rate(attack_scores: np.ndarray, tau: float) -> float:
-    """Fraction of attack samples with score >= tau."""
-    raise NotImplementedError("A3")
+    """Share of attack samples accepted at ``tau``.
+
+    Args:
+        attack_scores: (A,) float64 scores of forgeries or mimic attempts.
+        tau: Threshold; accept if ``score >= tau``.
+
+    Returns:
+        ASR in [0, 1].
+    """
+    raise NotImplementedError
 
 
 def per_user_eer(scores: pd.DataFrame) -> pd.DataFrame:
-    """EER per target from a scores_<split>.csv frame (genuine vs zero_effort)."""
-    raise NotImplementedError("A3")
+    """EER per target user.
+
+    Args:
+        scores: Rows of ``scores_<split>.csv`` with columns
+            ``target, probe_source, probe_subject, score``.
+
+    Returns:
+        One row per target with its EER.
+    """
+    raise NotImplementedError

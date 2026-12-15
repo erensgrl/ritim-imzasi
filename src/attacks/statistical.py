@@ -1,12 +1,19 @@
-"""Statistical forgery generator. Owner: C4 (Eren). Contract section 5.6.
-
-Per key H and per transition DD are sampled independently from Gaussians fitted to the target's
-leaked samples; H and DD are clipped to >= 0.01 s; UD(t) = DD(t) - H(t-1); row 0 has DD = UD = 0.
-"""
+"""Statistical forgery generator (C4, contract 5.6). Skeleton: body is written by the owner."""
 
 import numpy as np
 
 
 def generate(X_observed: np.ndarray, n: int, seed: int) -> np.ndarray:
-    """X_observed: (m, 11, 3) raw leaked samples of ONE target -> (n, 11, 3) raw forgeries."""
-    raise NotImplementedError("C4")
+    """Generates statistical forgeries of one target from its leaked samples.
+
+    Guarantees: H >= 0.01 s, DD >= 0.01 s, UD(t) = DD(t) - H(t-1), row t=0 has DD = UD = 0.
+
+    Args:
+        X_observed: (m, 11, 3) float32, seconds, raw leaked samples of ONE target.
+        n: Number of forgeries.
+        seed: Seed for a local ``np.random.Generator``.
+
+    Returns:
+        (n, 11, 3) float32, seconds, raw forgeries.
+    """
+    raise NotImplementedError

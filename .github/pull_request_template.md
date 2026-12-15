@@ -1,6 +1,4 @@
-## Görev
-
-<!-- Görev kimliği ve başlığı, örn. B3: Klasik baseline'lar. Issue numarası: #... -->
+<!-- PR başlığı: <görev>: <İngilizce açıklama>, örn. "B3: add scaled manhattan verifier" -->
 
 ## Ne yapıldı
 
@@ -8,23 +6,19 @@
 
 ## Nasıl test edildi
 
-<!-- Çalıştırılan komutlar ve sonuçları (pytest, ruff, ilgili python -m komutu) -->
+<!-- Çalıştırılan komutlar ve sonuçları; görevin kabul kriterinin nasıl doğrulandığı -->
 
--
+- [ ] `ruff format` ve `ruff check .` temiz
+- [ ] `pytest` geçiyor
 
 ## Üretilen dosyalar
 
+<!-- Yol ve ad sözleşmenin 3. bölümüyle aynı mı? -->
+
 -
 
-## Sözleşmede değişiklik gerekiyor mu?
+## Sözleşmede değişiklik gerekiyor mu
 
-- [ ] Hayır
-- [ ] Evet → `contract` Issue: #
+<!-- Hayır / Evet: hangi bölüm, `contract` Issue bağlantısı -->
 
-## Kontrol listesi
-
-- [ ] CI yeşil (`ruff check .`, `ruff format --check .`, `pytest`)
-- [ ] Dosya adları, imzalar ve veri formatları teknik sözleşmeyle birebir aynı
-- [ ] Görevin kabul kriteri sağlandı ve yukarıda nasıl doğrulandığı yazıldı
-- [ ] Hiperparametre ya da yol kodda sabit yazılmadı
-- [ ] Sunuma malzeme veriyorsa `report/slide_notes/<görev>.md` yazıldı
+Hayır

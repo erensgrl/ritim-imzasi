@@ -1,10 +1,24 @@
+[project]
+name = "ritim-imzasi"
+version = "0.1.0"
+description = "Siamese LSTM keystroke-dynamics verification and forgery robustness analysis"
+requires-python = ">=3.11,<3.12"
+
 [tool.ruff]
 line-length = 100
 target-version = "py311"
 extend-exclude = ["notebooks"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I"]
+select = ["E", "W", "F", "I", "B", "UP", "NPY", "T20"]
+# N803/N806 not selected: contract names such as X, X_enroll, P and K are kept as written.
+
+[tool.ruff.lint.per-file-ignores]
+"scripts/*" = ["T20"]  # command-line scripts may print a short summary
+"tests/*" = ["T20"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["src", "scripts", "collector", "demo"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
