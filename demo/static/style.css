@@ -30,3 +30,5 @@ button:disabled { background: #aab3c0; cursor: default; }
 .verdict.accept { color: #1e8449; }
 .verdict.reject { color: #c0392b; }
 .note { color: #5b6475; font-size: 13px; margin-top: 18px; }
+.show-pw { display: block; margin: 6px 0; font-size: 14px; }
+.last-typed { font-family: monospace; font-size: 15px; color: #5b6475; margin: 4px 0; }

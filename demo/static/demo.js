@@ -47,8 +47,23 @@ function showResult(r) {
   $("verdict").className = "verdict " + (r.accept ? "accept" : "reject");
 }
 
+// "Show password": plain-text input and the last attempt's text, for the audience.
+function showLastTyped(events) {
+  const box = $("last-typed");
+  box.textContent = "Son yazılan: " + typedText(events);
+  box.classList.toggle("hidden", !$("show-password").checked);
+}
+
+$("show-password").addEventListener("change", () => {
+  const show = $("show-password").checked;
+  $("typing").type = show ? "text" : "password";
+  $("last-typed").classList.toggle("hidden", !show || !$("last-typed").textContent);
+  if (!$("typing").disabled) $("typing").focus();
+});
+
 const recorder = createRecorder($("typing"), keyboard, async (events) => {
   recorder.setEnabled(false);
+  showLastTyped(events);
   if (action === "enroll") {
     const { ok, data } = await postJSON("/api/check", { events });
     if (!ok) {

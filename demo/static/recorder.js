@@ -4,8 +4,21 @@
 
 const PASSWORD_KEYS = [".", "t", "i", "e", "5", "R", "o", "a", "n", "l", "Enter"];
 
+// Same mapping as src/data/events.py: CapsLock + i on a Turkish keyboard gives "İ",
+// whose toLowerCase() is two characters.
 function keyId(key) {
-  return key === "Enter" ? "Enter" : key.toLowerCase();
+  if (key === "Enter") return "Enter";
+  if (key === "İ") return "i";
+  return key.toLowerCase();
+}
+
+// Text of an attempt, rebuilt from its keydown events (modifier keys left out).
+function typedText(events) {
+  const skip = ["Shift", "CapsLock", "Enter"];
+  return events
+    .filter((e) => e.type === "down" && !skip.includes(e.key))
+    .map((e) => (e.key === "Backspace" ? "⌫" : e.key))
+    .join("");
 }
 
 // Draws the password keys into `container` and returns helpers to light them.
