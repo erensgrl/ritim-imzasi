@@ -14,7 +14,8 @@ logger = logging.getLogger(__name__)
 # Compared with key.lower(), except "Enter".
 EXPECTED_KEYS: list[str] = [".", "t", "i", "e", "5", "r", "o", "a", "n", "l", "Enter"]
 
-_IGNORED_KEYS: frozenset[str] = frozenset({"shift"})
+# Modifier keys that produce no character; CapsLock may be used instead of Shift for "R".
+_IGNORED_KEYS: frozenset[str] = frozenset({"shift", "capslock"})
 _REJECTED_KEYS: frozenset[str] = frozenset({"backspace"})
 _VALID_TYPES: frozenset[str] = frozenset({"down", "up"})
 
@@ -22,18 +23,25 @@ _VALID_TYPES: frozenset[str] = frozenset({"down", "up"})
 def _normalize_key(key: str) -> str:
     """Maps a browser ``event.key`` to the spelling of ``EXPECTED_KEYS``.
 
+    The Turkish keyboard gives the dotted capital ``"İ"`` for the ``i`` key while CapsLock is
+    on; ``"İ".lower()`` is two code points, so it is mapped to ``"i"`` explicitly.
+
     Args:
-        key: Raw ``event.key``, e.g. ``"R"``, ``"r"`` or ``"Enter"``.
+        key: Raw ``event.key``, e.g. ``"R"``, ``"r"``, ``"İ"`` or ``"Enter"``.
 
     Returns:
         The lower-cased key, except ``"Enter"``, which keeps its capital letter.
     """
+    if key == "İ":  # "İ", LATIN CAPITAL LETTER I WITH DOT ABOVE
+        return "i"
     lowered = key.lower()
     return "Enter" if lowered == "enter" else lowered
 
 
 def events_to_sequence(events: list[dict]) -> np.ndarray:
-    """Browser keydown/keyup events -> (11, 3) float32 raw, seconds. Shift events are ignored.
+    """Browser keydown/keyup events -> (11, 3) float32 raw, seconds.
+
+    Shift and CapsLock events are ignored, so the capital "R" may be typed either way.
 
     Events are processed in time order and every down/up pair is matched by key name (the
     password has no repeated character). Rollover, i.e. pressing the next key before

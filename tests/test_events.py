@@ -110,6 +110,45 @@ def test_without_shift_events(normal_row: pd.Series) -> None:
     np.testing.assert_allclose(out, to_sequence(normal_row), atol=1e-6)
 
 
+def test_caps_lock_events_are_ignored(normal_row: pd.Series) -> None:
+    # CapsLock on before the password and off after it: letters arrive upper-case.
+    events = _events_from_row(normal_row, with_shift=False)
+    for e in events:
+        if e["key"] not in (".", "5", "Enter"):
+            e["key"] = e["key"].upper()
+    last = events[-1]["t_ms"]
+    events = [
+        {"key": "CapsLock", "code": "CapsLock", "type": "down", "t_ms": -300.0},
+        {"key": "CapsLock", "code": "CapsLock", "type": "up", "t_ms": -250.0},
+        *events,
+        {"key": "CapsLock", "code": "CapsLock", "type": "down", "t_ms": last + 200.0},
+        {"key": "CapsLock", "code": "CapsLock", "type": "up", "t_ms": last + 250.0},
+    ]
+    np.testing.assert_allclose(events_to_sequence(events), to_sequence(normal_row), atol=1e-6)
+
+
+def test_caps_lock_around_r_only(normal_row: pd.Series) -> None:
+    events = _events_from_row(normal_row, with_shift=False)
+    r_down = next(e for e in events if e["key"] == "R" and e["type"] == "down")
+    r_up = next(e for e in events if e["key"] == "R" and e["type"] == "up")
+    events += [
+        {"key": "CapsLock", "code": "CapsLock", "type": "down", "t_ms": r_down["t_ms"] - 60.0},
+        {"key": "CapsLock", "code": "CapsLock", "type": "up", "t_ms": r_down["t_ms"] - 20.0},
+        {"key": "CapsLock", "code": "CapsLock", "type": "down", "t_ms": r_up["t_ms"] + 10.0},
+        {"key": "CapsLock", "code": "CapsLock", "type": "up", "t_ms": r_up["t_ms"] + 40.0},
+    ]
+    np.testing.assert_allclose(events_to_sequence(events), to_sequence(normal_row), atol=1e-6)
+
+
+def test_turkish_dotted_capital_i(normal_row: pd.Series) -> None:
+    # Turkish layout with CapsLock on reports the i key as "İ" (dotted capital I).
+    events = _events_from_row(normal_row, with_shift=False)
+    for e in events:
+        if e["key"] == "i":
+            e["key"] = "İ"
+    np.testing.assert_allclose(events_to_sequence(events), to_sequence(normal_row), atol=1e-6)
+
+
 def test_unsorted_input_gives_same_result(normal_row: pd.Series) -> None:
     events = _events_from_row(normal_row)
     shuffled = events.copy()

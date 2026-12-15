@@ -35,7 +35,10 @@
   </section>
 
   <div class="keyboard" id="keyboard"></div>
-  <input type="password" id="typing" autocomplete="off" disabled placeholder="Önce bir düğmeye basın">
+  <input type="password" id="typing" autocomplete="off" autocapitalize="off" spellcheck="false"
+         disabled placeholder="Önce bir düğmeye basın">
+  <label class="show-pw"><input type="checkbox" id="show-password"> Şifreyi göster</label>
+  <div class="last-typed hidden" id="last-typed"></div>
   <div class="status" id="status"></div>
 
   <div id="result" class="hidden">
