@@ -47,6 +47,42 @@ def batch_hard_triplet_loss(emb: Tensor, labels: Tensor, margin: float) -> Tenso
     return losses.mean()
 
 
+def batch_all_triplet_loss(emb: Tensor, labels: Tensor, margin: float) -> Tensor:
+    """Batch-all triplet loss (contract 6.1 ``loss.type: triplet_all``).
+
+    Uses every valid (anchor, positive, negative) triplet in the batch and averages the loss
+    over the triplets that still violate the margin. Unlike the batch-hard variant, it does not
+    collapse when all embeddings start close together (observed for LSTM encoders, A5).
+
+    Args:
+        emb: (B, emb_dim) float32, L2-normalized embeddings.
+        labels: (B,) int64 user ids.
+        margin: Triplet margin (config ``loss.margin``).
+
+    Returns:
+        Scalar loss tensor; zero when no triplet violates the margin.
+    """
+    n = labels.shape[0]
+    if n < 3:
+        return emb.sum() * 0.0
+
+    dist, _ = _pairwise_euclidean(emb)
+    eye = torch.eye(n, dtype=torch.bool, device=emb.device)
+    same_user = labels.unsqueeze(0) == labels.unsqueeze(1)
+    pos_mask = same_user & ~eye
+    neg_mask = ~same_user
+
+    # (B, B, B) indexed [anchor, positive, negative].
+    valid = pos_mask.unsqueeze(2) & neg_mask.unsqueeze(1)
+    if not valid.any():
+        return emb.sum() * 0.0
+
+    triplets = dist.unsqueeze(2) - dist.unsqueeze(1) + float(margin)
+    losses = F.relu(triplets[valid])
+    n_active = (losses > 1e-16).sum().clamp_min(1)
+    return losses.sum() / n_active
+
+
 def contrastive_loss(emb: Tensor, labels: Tensor, margin: float) -> Tensor:
     """Contrastive loss over all pairs in the batch.
 

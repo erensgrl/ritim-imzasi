@@ -15,7 +15,7 @@ model:                     # siamese only
   pooling: last            # last | mean
 
 loss:                      # siamese only
-  type: triplet            # triplet | contrastive
+  type: triplet_all        # triplet | contrastive
   margin: 0.2
 
 train:                     # siamese only

@@ -12,7 +12,7 @@ model:
   bidirectional: false
   pooling: last
 loss:
-  type: triplet
+  type: triplet_all
   margin: 0.2
 train:
   device: auto

@@ -60,7 +60,7 @@ REQUIRED_TOP_LEVEL: tuple[str, ...] = ("run_id", "seed", "kind", "data", "eval")
 ENUMS: dict[tuple[str, str], tuple[str, ...]] = {
     ("model", "encoder"): ("lstm", "gru", "mlp"),
     ("model", "pooling"): ("last", "mean"),
-    ("loss", "type"): ("triplet", "contrastive"),
+    ("loss", "type"): ("triplet", "triplet_all", "contrastive"),
     ("train", "device"): ("auto", "cpu", "cuda"),
     ("eval", "protocol"): ("ours", "killourhy"),
 }
