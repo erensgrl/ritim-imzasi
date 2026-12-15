@@ -107,9 +107,68 @@ def test_stale_norm_stats_are_rejected(tiny_cfg: dict, fake_data: Path) -> None:
         train.train_siamese(tiny_cfg, fake_data / "runs" / "tiny")
 
 
-def test_defense_not_yet_available(tiny_cfg: dict, fake_data: Path) -> None:
+def _write_forgeries(
+    folder: Path, monkeypatch: pytest.MonkeyPatch, targets: list[str], source: str = "forgery_stat"
+) -> None:
+    """Writes a fake forgery_stat_train.npz (20 per target) and points train.py at it."""
+    rng = np.random.default_rng(1)
+    n = 20 * len(targets)
+    X = (0.1 + rng.normal(0, 0.01, (n, 11, 3))).astype(np.float32)
+    X[:, 0, 1:] = 0.0
+    attacks = folder / "attacks"
+    save_npz(
+        attacks / "forgery_stat_train.npz",
+        {
+            "X": X,
+            "subject": np.full(n, "synthetic"),
+            "session": np.zeros(n, dtype=np.int16),
+            "rep": np.tile(np.arange(1, 21), len(targets)).astype(np.int16),
+            "source": np.full(n, source),
+            "target": np.repeat(targets, 20),
+        },
+    )
+    monkeypatch.setattr(train, "DATA_ATTACKS", attacks)
+
+
+def test_defense_training_runs_and_changes_the_loss(
+    tiny_cfg: dict, fake_data: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _write_forgeries(fake_data, monkeypatch, TRAIN)
+    plain = copy.deepcopy(tiny_cfg)
+    plain["train"]["max_epochs"] = 1
+    train.train_siamese(plain, fake_data / "runs" / "plain")
+
+    defended = copy.deepcopy(plain)
+    defended["defense"]["enabled"] = True
+    verifier = train.train_siamese(defended, fake_data / "runs" / "defended")
+
+    assert isinstance(verifier, SiameseVerifier)
+    assert (fake_data / "runs" / "defended" / "model.pt").exists()
+    losses = []
+    for name in ("plain", "defended"):
+        with (fake_data / "runs" / name / "train_log.csv").open(encoding="utf-8") as f:
+            losses.append(float(next(csv.DictReader(f))["train_loss"]))
+    assert losses[0] != losses[1]
+
+
+def test_defense_rejects_forgeries_of_val_users(
+    tiny_cfg: dict, fake_data: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _write_forgeries(fake_data, monkeypatch, TRAIN + [VAL[0]])
     tiny_cfg["defense"]["enabled"] = True
-    with pytest.raises(NotImplementedError):
+    with pytest.raises(ValueError, match="non-training users"):
+        train.train_siamese(tiny_cfg, fake_data / "runs" / "tiny")
+
+
+def test_defense_rejects_other_sources_and_missing_file(
+    tiny_cfg: dict, fake_data: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tiny_cfg["defense"]["enabled"] = True
+    monkeypatch.setattr(train, "DATA_ATTACKS", fake_data / "no_attacks")
+    with pytest.raises(FileNotFoundError):
+        train.train_siamese(tiny_cfg, fake_data / "runs" / "tiny")
+    _write_forgeries(fake_data, monkeypatch, TRAIN, source="forgery_gan")
+    with pytest.raises(ValueError, match="forgery_stat"):
         train.train_siamese(tiny_cfg, fake_data / "runs" / "tiny")
 
 

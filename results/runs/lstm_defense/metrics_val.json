@@ -1,0 +1,16 @@
+{
+  "run_id": "lstm_defense",
+  "split": "val",
+  "k_enroll": 10,
+  "eer": 0.133,
+  "threshold": 0.6246930360794067,
+  "far": 0.133,
+  "frr": 0.133,
+  "auc": 0.9235180000000001,
+  "eer_per_user_mean": 0.12400000000000003,
+  "eer_per_user_std": 0.0647610994347687,
+  "n_genuine": 1000,
+  "n_zero_effort": 1000,
+  "attacks": {},
+  "created": "2026-12-15T20:21:33"
+}
