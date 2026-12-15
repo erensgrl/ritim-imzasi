@@ -1,0 +1,32 @@
+body { font-family: system-ui, sans-serif; background: #f4f5f7; color: #1d2330; margin: 0; }
+main { max-width: 760px; margin: 32px auto; background: #fff; padding: 28px 32px;
+       border-radius: 12px; box-shadow: 0 2px 12px rgba(0,0,0,.08); }
+h1 { margin-top: 0; font-size: 24px; }
+label { display: inline-block; margin: 6px 16px 6px 0; }
+select, input[type=text], input[type=password] { font-size: 16px; padding: 6px 8px; }
+.password-hint { font-family: monospace; font-size: 22px; background: #eef1f6;
+                 padding: 4px 10px; border-radius: 6px; }
+#typing { width: 100%; box-sizing: border-box; font-size: 22px; margin: 12px 0; }
+.keyboard { display: flex; gap: 6px; margin: 16px 0; flex-wrap: wrap; }
+.key { width: 46px; height: 46px; border: 2px solid #c5ccd8; border-radius: 8px;
+       display: flex; align-items: center; justify-content: center; font-size: 20px;
+       font-family: monospace; background: #fafbfc; transition: background .05s; }
+.key-wide { width: 80px; font-size: 15px; }
+.key.on { background: #f58518; border-color: #c46a10; color: #fff; }
+button { font-size: 15px; padding: 8px 16px; border: 0; border-radius: 8px;
+         background: #4c78a8; color: #fff; cursor: pointer; }
+button:disabled { background: #aab3c0; cursor: default; }
+.status { min-height: 24px; font-weight: 600; margin: 8px 0; }
+.status.err { color: #c0392b; }
+.status.ok { color: #1e8449; }
+.counter { font-size: 18px; }
+.tabs button { background: #dfe4ec; color: #1d2330; margin-right: 6px; }
+.tabs button.active { background: #4c78a8; color: #fff; }
+.hidden { display: none; }
+.bar { position: relative; height: 28px; background: #eef1f6; border-radius: 6px; margin: 14px 0; }
+.bar-fill { height: 100%; background: #4c78a8; border-radius: 6px; width: 0; transition: width .3s; }
+.bar-threshold { position: absolute; top: -6px; bottom: -6px; width: 3px; background: #1d2330; }
+.verdict { font-size: 48px; font-weight: 800; text-align: center; margin: 10px 0; }
+.verdict.accept { color: #1e8449; }
+.verdict.reject { color: #c0392b; }
+.note { color: #5b6475; font-size: 13px; margin-top: 18px; }
