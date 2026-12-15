@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <title>Ritim İmzası — Canlı Demo</title>
+  <link rel="stylesheet" href="/shared/style.css">
+</head>
+<body>
+<main>
+  <h1>Ritim İmzası — Canlı Demo</h1>
+  <div class="tabs">
+    <button data-tab="enroll" class="active">1. Kayıt</button>
+    <button data-tab="login">2. Giriş</button>
+    <button data-tab="mimic">3. Taklit</button>
+  </div>
+
+  <p>Parola: <span class="password-hint">.tie5Roanl</span> ve ardından <b>Enter</b></p>
+
+  <section id="tab-enroll">
+    <label>Ad: <input type="text" id="name" maxlength="30"></label>
+    <button id="enroll-start">Kayda başla</button>
+    <div class="counter" id="enroll-counter"></div>
+  </section>
+
+  <section id="tab-login" class="hidden">
+    <label>Kullanıcı: <select id="login-user"></select></label>
+    <button id="login-start">Giriş yap</button>
+  </section>
+
+  <section id="tab-mimic" class="hidden">
+    <label>Hedef: <select id="mimic-user"></select></label>
+    <button id="mimic-play">Hedefin ritmini oynat</button>
+    <label><input type="checkbox" id="sound" checked> Ses</label>
+    <button id="mimic-start">Taklit et</button>
+  </section>
+
+  <div class="keyboard" id="keyboard"></div>
+  <input type="password" id="typing" autocomplete="off" disabled placeholder="Önce bir düğmeye basın">
+  <div class="status" id="status"></div>
+
+  <div id="result" class="hidden">
+    <div class="bar"><div class="bar-fill" id="bar-fill"></div>
+      <div class="bar-threshold" id="bar-threshold"></div></div>
+    <div id="score-text"></div>
+    <div class="verdict" id="verdict"></div>
+  </div>
+</main>
+<script src="/shared/recorder.js"></script>
+<script src="/static/demo.js"></script>
+</body>
+</html>
