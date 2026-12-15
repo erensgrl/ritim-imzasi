@@ -1,0 +1,8 @@
+run_id: mahalanobis
+seed: 42
+kind: mahalanobis
+data:
+  k_enroll: 10
+eval:
+  protocol: ours
+  attacks: []
