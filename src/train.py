@@ -5,6 +5,10 @@ as a single tensor; ``PKSampler`` indices select each batch, so no ``DataLoader`
 After every epoch the model is scored on the validation users with the A3 protocol (genuine vs
 zero-effort only, contract 9.5); the best epoch is saved as ``model.pt``.
 
+With ``defense.enabled`` (phase 5), every batch also gets ``defense.ratio`` statistical
+forgeries of its users from ``data/attacks/<defense.forgery_file>`` (train users only), and the
+loss becomes ``loss.type`` loss + ``defense.lambda`` * ``adversarial_triplet_loss``.
+
 Usage (from the repository root)::
 
     python -m src.train --config configs/lstm_base.yaml
@@ -22,12 +26,13 @@ import torch
 import yaml
 from torch import Tensor
 
-from src.data.samplers import PKSampler
+from src.data.samplers import ForgeryMixSampler, PKSampler
 from src.data.sequence import normalize
 from src.eval.metrics import compute_eer
 from src.eval.protocol import TargetSet, build_cmu_sets, evaluate, score_sets
 from src.models.encoders import build_encoder
 from src.models.losses import (
+    adversarial_triplet_loss,
     batch_all_triplet_loss,
     batch_hard_triplet_loss,
     contrastive_loss,
@@ -35,7 +40,7 @@ from src.models.losses import (
 from src.models.siamese import SiameseVerifier
 from src.utils.config import load_config
 from src.utils.io import load_npz
-from src.utils.paths import CMU_NPZ, NORM_STATS_FILE, RESULTS_RUNS, SPLITS_FILE
+from src.utils.paths import CMU_NPZ, DATA_ATTACKS, NORM_STATS_FILE, RESULTS_RUNS, SPLITS_FILE
 from src.utils.seed import set_seed
 
 logger = logging.getLogger(__name__)
@@ -117,6 +122,45 @@ def training_tensors(
     )
 
 
+def defense_tensors(
+    defense_cfg: dict, train_users: list[str], norm_stats: dict, device: str
+) -> tuple[Tensor, Tensor, np.ndarray]:
+    """Loads the training forgeries for the defense and moves them to the device once.
+
+    Args:
+        defense_cfg: The config's ``defense`` block.
+        train_users: ``splits["cmu"]["train_users"]``.
+        norm_stats: Parsed ``norm_stats.json``.
+        device: Torch device string.
+
+    Returns:
+        Xf: (F, 11, 3) float32 normalized forgeries on ``device``; labels: (F,) int64 target user
+        index tensor (same indices as :func:`training_tensors`); targets: (F,) str array.
+
+    Raises:
+        FileNotFoundError: If the forgery file is missing.
+        ValueError: If the file holds anything but statistical forgeries of training users
+            (val/test forgeries must never enter training).
+    """
+    path = DATA_ATTACKS / defense_cfg["forgery_file"]
+    if not path.exists():
+        raise FileNotFoundError(
+            f"{path} not found; run "
+            "'python -m src.attacks.make_attacks --attack stat --split train'"
+        )
+    forgeries = load_npz(path)
+    targets = forgeries["target"]
+    if not np.all(forgeries["source"] == "forgery_stat"):
+        raise ValueError(f"{path.name} must contain only forgery_stat samples")
+    outside = sorted(set(targets.tolist()) - set(train_users))
+    if outside:
+        raise ValueError(f"{path.name} has forgeries of non-training users: {outside[:5]}")
+    user_index = {user: i for i, user in enumerate(sorted(train_users))}
+    labels = np.array([user_index[t] for t in targets], dtype=np.int64)
+    Xf = normalize(forgeries["X"], norm_stats)
+    return torch.from_numpy(Xf).to(device), torch.from_numpy(labels).to(device), targets
+
+
 def validation_eer(verifier: SiameseVerifier, val_sets: list[TargetSet]) -> float:
     """Pooled EER on the validation users: genuine vs zero-effort only (contract 9.5).
 
@@ -146,12 +190,7 @@ def train_siamese(cfg: dict, run_dir: Path) -> SiameseVerifier:
 
     Returns:
         The verifier with the best validation EER, loaded on CPU.
-
-    Raises:
-        NotImplementedError: If ``defense.enabled`` is true (added in phase 5, after K3).
     """
-    if cfg["defense"]["enabled"]:
-        raise NotImplementedError("defense training is added in phase 5 (after B6, C4 and K3)")
     train_cfg, model_cfg = cfg["train"], cfg["model"]
     device = resolve_device(train_cfg["device"])
     logger.info("Training %s on %s", cfg["run_id"], device)
@@ -169,6 +208,15 @@ def train_siamese(cfg: dict, run_dir: Path) -> SiameseVerifier:
     margin = cfg["loss"]["margin"]
     batches = iter(PKSampler(subjects, train_cfg["P"], train_cfg["K"], seed=cfg["seed"]))
 
+    defense_cfg = cfg["defense"]
+    if defense_cfg["enabled"]:
+        Xf, labels_f, targets_f = defense_tensors(
+            defense_cfg, splits["cmu"]["train_users"], norm_stats, device
+        )
+        forgery_sampler = ForgeryMixSampler(targets_f, defense_cfg["ratio"], seed=cfg["seed"])
+        logger.info("Defense on: %d training forgeries, lambda %.2f", Xf.shape[0],
+                    defense_cfg["lambda"])  # fmt: skip
+
     run_dir.mkdir(parents=True, exist_ok=True)
     best_eer, best_epoch, stale = float("inf"), 0, 0
     with (run_dir / "train_log.csv").open("w", newline="", encoding="utf-8") as log_file:
@@ -179,8 +227,18 @@ def train_siamese(cfg: dict, run_dir: Path) -> SiameseVerifier:
             encoder.train()
             total = 0.0
             for _ in range(train_cfg["steps_per_epoch"]):
-                idx = torch.from_numpy(next(batches)).to(device)
-                loss = loss_fn(encoder(X[idx]), labels[idx], margin)
+                idx_np = next(batches)
+                idx = torch.from_numpy(idx_np).to(device)
+                emb = encoder(X[idx])
+                loss = loss_fn(emb, labels[idx], margin)
+                if defense_cfg["enabled"]:
+                    fidx = torch.from_numpy(forgery_sampler.sample(subjects[idx_np])).to(device)
+                    if fidx.numel() > 0:
+                        adv = adversarial_triplet_loss(
+                            emb, labels[idx], encoder(Xf[fidx]), labels_f[fidx],
+                            defense_cfg["margin"],
+                        )  # fmt: skip
+                        loss = loss + defense_cfg["lambda"] * adv
                 optimizer.zero_grad(set_to_none=True)
                 loss.backward()
                 optimizer.step()
