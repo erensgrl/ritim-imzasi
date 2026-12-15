@@ -42,7 +42,7 @@ Doğrulama ve test kullanıcılarında her hedef için kümeler şöyledir:
 
 | Küme | Kaynak | Hedef başına adet |
 | --- | --- | --- |
-| Kayıt | Oturum 1, tekrar 1–k (varsayılan k = 10) | 10 |
+| Kayıt | Oturum 1, tekrar 51–k (varsayılan k = 10) | 10 |
 | Sızan örnekler (yalnızca saldırgan görür) | Oturum 2, tekrar 1–10 | 10 |
 | Gerçek test örnekleri | Oturum 5–8, tüm tekrarlar | 200 |
 | Zero-effort sahte | Aynı bölmedeki diğer kullanıcılar, oturum 1; doğrulamada tekrar 1–50, testte tekrar 1–5 | Doğrulama: 200, test: 50 |

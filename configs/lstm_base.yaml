@@ -9,19 +9,19 @@ model:                     # siamese only
   encoder: lstm            # lstm | gru | mlp
   hidden: 64
   layers: 2
-  dropout: 0.2
+  dropout: 0.5
   emb_dim: 32
   bidirectional: false
   pooling: last            # last | mean
 
 loss:                      # siamese only
-  type: triplet_all        # triplet | contrastive
+  type: triplet_all        # triplet (batch-hard) | triplet_all (batch-all) | contrastive
   margin: 0.2
 
 train:                     # siamese only
   device: auto             # auto | cpu | cuda
   lr: 0.001
-  weight_decay: 0.00001
+  weight_decay: 0.001
   P: 16
   K: 8
   steps_per_epoch: 200

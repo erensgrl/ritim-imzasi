@@ -2,15 +2,15 @@
   "run_id": "manhattan",
   "split": "val",
   "k_enroll": 10,
-  "eer": 0.248,
-  "threshold": -61.81198400990743,
-  "far": 0.248,
-  "frr": 0.248,
-  "auc": 0.815684,
-  "eer_per_user_mean": 0.25,
-  "eer_per_user_std": 0.18319388636087175,
+  "eer": 0.233,
+  "threshold": -81.15503359536423,
+  "far": 0.233,
+  "frr": 0.233,
+  "auc": 0.852621,
+  "eer_per_user_mean": 0.197,
+  "eer_per_user_std": 0.12184416276539473,
   "n_genuine": 1000,
   "n_zero_effort": 1000,
   "attacks": {},
-  "created": "2026-12-15T16:23:12"
+  "created": "2026-12-15T18:43:29"
 }

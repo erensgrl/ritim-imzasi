@@ -60,10 +60,10 @@ def test_duplicate_ids_raise() -> None:
 def test_build_splits_schema() -> None:
     splits = build_splits(FAKE_SUBJECTS)
     assert set(splits) == {"version", "seed", "cmu", "cmu_protocol", "collected_protocol"}
-    assert splits["version"] == 1
+    assert splits["version"] == 2
     assert splits["seed"] == 42
     proto = splits["cmu_protocol"]
-    assert proto["enroll"] == {"session": 1, "reps": [1, 10]}
+    assert proto["enroll"] == {"session": 1, "reps": [41, 50]}
     assert proto["leaked"] == {"session": 2, "reps": [1, 10]}
     assert proto["genuine_probe"] == {"sessions": [5, 8]}
     assert proto["zero_effort"] == {"session": 1, "reps_val": [1, 50], "reps_test": [1, 5]}
@@ -80,7 +80,7 @@ def test_build_splits_schema() -> None:
 def test_build_splits_returns_independent_protocol_copies() -> None:
     first = build_splits(FAKE_SUBJECTS)
     first["cmu_protocol"]["enroll"]["reps"][1] = 99
-    assert build_splits(FAKE_SUBJECTS)["cmu_protocol"]["enroll"]["reps"] == [1, 10]
+    assert build_splits(FAKE_SUBJECTS)["cmu_protocol"]["enroll"]["reps"] == [41, 50]
 
 
 def test_write_and_read_roundtrip(tmp_path: Path) -> None:

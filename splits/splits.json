@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "seed": 42,
   "cmu": {
     "train_users": [
@@ -64,8 +64,8 @@
     "enroll": {
       "session": 1,
       "reps": [
-        1,
-        10
+        41,
+        50
       ]
     },
     "leaked": {

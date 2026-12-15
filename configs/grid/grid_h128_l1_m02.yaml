@@ -7,7 +7,7 @@ model:
   encoder: lstm
   hidden: 128
   layers: 1
-  dropout: 0.2
+  dropout: 0.5
   emb_dim: 32
   bidirectional: false
   pooling: last
@@ -17,7 +17,7 @@ loss:
 train:
   device: auto
   lr: 0.001
-  weight_decay: 1.0e-05
+  weight_decay: 0.001
   P: 16
   K: 8
   steps_per_epoch: 200

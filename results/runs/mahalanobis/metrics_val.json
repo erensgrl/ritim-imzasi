@@ -2,15 +2,15 @@
   "run_id": "mahalanobis",
   "split": "val",
   "k_enroll": 10,
-  "eer": 0.299,
-  "threshold": -5.838135182362101,
-  "far": 0.299,
-  "frr": 0.299,
-  "auc": 0.797666,
-  "eer_per_user_mean": 0.223,
-  "eer_per_user_std": 0.10782393055347221,
+  "eer": 0.237,
+  "threshold": -7.9881213820602,
+  "far": 0.237,
+  "frr": 0.237,
+  "auc": 0.833642,
+  "eer_per_user_mean": 0.198,
+  "eer_per_user_std": 0.07297944916207576,
   "n_genuine": 1000,
   "n_zero_effort": 1000,
   "attacks": {},
-  "created": "2026-12-15T16:23:32"
+  "created": "2026-12-15T18:43:31"
 }

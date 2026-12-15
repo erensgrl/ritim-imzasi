@@ -107,7 +107,9 @@ def build_cmu_sets(
         data: Output of ``load_npz(CMU_NPZ)``.
         splits: Parsed ``splits.json``.
         split: ``"val"`` or ``"test"``.
-        k: Enrollment reps per target (session 1, reps 1..k).
+                k: Enrollment reps per target: the last k reps of the enrollment session, i.e.
+            reps ``last - k + 1 .. last`` with ``last = cmu_protocol.enroll.reps[1]``
+            (contract 9.16; default k = 10 gives session 1, reps 41-50).
 
     Returns:
         One ``TargetSet`` per target, in the order of ``splits["cmu"][f"{split}_users"]``.
@@ -118,11 +120,14 @@ def build_cmu_sets(
     cmu = data["source"] == "cmu"
     ze = proto["zero_effort"]
     ze_mask = cmu & (session == ze["session"]) & _in_range(rep, ze[f"reps_{split}"])
+    enroll_session = proto["enroll"]["session"]
+    enroll_last = proto["enroll"]["reps"][1]
+    enroll_reps = [enroll_last - k + 1, enroll_last]
 
     sets = []
     for user in users:
         own = cmu & (subject == user)
-        enroll = own & (session == proto["enroll"]["session"]) & _in_range(rep, [1, k])
+        enroll = own & (session == enroll_session) & _in_range(rep, enroll_reps)
         genuine = own & _in_range(session, proto["genuine_probe"]["sessions"])
         others = ze_mask & np.isin(subject, users) & (subject != user)
         if not enroll.any() or not genuine.any():

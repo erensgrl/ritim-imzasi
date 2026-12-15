@@ -56,7 +56,7 @@ def fake_data(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     splits = {
         "cmu": {"train_users": TRAIN, "val_users": VAL, "test_users": TEST},
         "cmu_protocol": {
-            "enroll": {"session": 1, "reps": [1, 10]},
+            "enroll": {"session": 1, "reps": [41, 50]},
             "genuine_probe": {"sessions": [5, 8]},
             "zero_effort": {"session": 1, "reps_val": [1, 50], "reps_test": [1, 5]},
         },

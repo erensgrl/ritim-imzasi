@@ -2,15 +2,15 @@
   "run_id": "ocsvm",
   "split": "val",
   "k_enroll": 10,
-  "eer": 0.265,
-  "threshold": -0.16416622639601552,
-  "far": 0.265,
-  "frr": 0.265,
-  "auc": 0.797691,
-  "eer_per_user_mean": 0.22800000000000004,
-  "eer_per_user_std": 0.1156114181212219,
+  "eer": 0.253,
+  "threshold": -0.2362204983821178,
+  "far": 0.253,
+  "frr": 0.253,
+  "auc": 0.825046,
+  "eer_per_user_mean": 0.22200000000000003,
+  "eer_per_user_std": 0.15197368193210298,
   "n_genuine": 1000,
   "n_zero_effort": 1000,
   "attacks": {},
-  "created": "2026-12-15T16:24:07"
+  "created": "2026-12-15T18:43:33"
 }

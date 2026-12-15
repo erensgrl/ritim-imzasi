@@ -21,7 +21,7 @@ SPLITS = {
     "seed": 42,
     "cmu": {"train_users": TRAIN, "val_users": VAL, "test_users": TEST},
     "cmu_protocol": {
-        "enroll": {"session": 1, "reps": [1, 10]},
+        "enroll": {"session": 1, "reps": [41, 50]},
         "leaked": {"session": 2, "reps": [1, 10]},
         "genuine_probe": {"sessions": [5, 8]},
         "zero_effort": {"session": 1, "reps_val": [1, 50], "reps_test": [1, 5]},
@@ -254,3 +254,29 @@ def test_wrong_score_shape_raises(env: Path) -> None:
 
     with pytest.raises(ValueError):
         protocol.evaluate(BadVerifier(), "val", _cfg(), env / "runs" / "fake_run")
+
+
+@pytest.mark.parametrize(
+    ("k", "expected_reps"), [(10, list(range(41, 51))), (5, [46, 47, 48, 49, 50])]
+)
+def test_cmu_enrollment_is_last_k_reps_of_session_1(k: int, expected_reps: list[int]) -> None:
+    """Contract 9.16: enrollment = session 1, reps 51-k..50; X stores the rep number."""
+    users = ["s001", "s002"]
+    rows = [(u, s, r) for u in users for s in range(1, 9) for r in range(1, 51)]
+    rep = np.array([r[2] for r in rows], dtype=np.int16)
+    session = np.array([r[1] for r in rows], dtype=np.int16)
+    X = np.zeros((len(rows), 11, 3), dtype=np.float32)
+    X[:, 0, 0] = rep + 100 * session
+    data = {
+        "X": X,
+        "subject": np.array([r[0] for r in rows]),
+        "session": session,
+        "rep": rep,
+        "source": np.full(len(rows), "cmu"),
+    }
+    splits = {"cmu": {"val_users": users}, "cmu_protocol": SPLITS["cmu_protocol"]}
+
+    sets = protocol.build_cmu_sets(data, splits, "val", k)
+
+    for s in sets:
+        assert s.X_enroll[:, 0, 0].tolist() == [100 + r for r in expected_reps]

@@ -21,16 +21,18 @@ from src.utils.paths import CMU_CSV, SPLITS_FILE
 
 logger = logging.getLogger(__name__)
 
-SPLITS_VERSION = 1
+SPLITS_VERSION = 2  # 2: enrollment = last k reps of session 1 (contract 9.16)
 N_CMU_USERS = 51
 DEFAULT_SEED = 42
 DEFAULT_N_TRAIN = 35
 DEFAULT_N_VAL = 5
 DEFAULT_N_TEST = 11
 
-# Contract 4.4 with the 9.10 change to "zero_effort". Ranges are inclusive [first, last].
+# Contract 4.4 with the 9.10 change to "zero_effort" and the 9.16 change to "enroll".
+# Ranges are inclusive [first, last]. "enroll" is the default k = 10; for another k the
+# enrollment is the last k reps of the session, i.e. [reps[1] - k + 1, reps[1]].
 CMU_PROTOCOL: dict = {
-    "enroll": {"session": 1, "reps": [1, 10]},
+    "enroll": {"session": 1, "reps": [41, 50]},
     "leaked": {"session": 2, "reps": [1, 10]},
     "genuine_probe": {"sessions": [5, 8]},
     "zero_effort": {"session": 1, "reps_val": [1, 50], "reps_test": [1, 5]},
