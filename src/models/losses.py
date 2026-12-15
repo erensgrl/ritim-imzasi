@@ -129,4 +129,27 @@ def adversarial_triplet_loss(
     Returns:
         Scalar loss tensor.
     """
-    raise NotImplementedError
+    if forgery_emb.shape[0] == 0 or emb.shape[0] < 2:
+        return (emb.sum() + forgery_emb.sum()) * 0.0
+
+    b_size = emb.shape[0]
+    eye = torch.eye(b_size, dtype=torch.bool, device=emb.device)
+    same_genuine = labels.unsqueeze(0) == labels.unsqueeze(1)
+    pos_mask = same_genuine & ~eye
+
+    # Genuine-to-genuine distances (B, B) and genuine-to-forgery distances (B, F)
+    dist_gg = torch.sqrt(torch.cdist(emb, emb, p=2).pow(2) + 1e-12)
+    dist_gf = torch.sqrt(torch.cdist(emb, forgery_emb, p=2).pow(2) + 1e-12)
+
+    # Hardest positive distance for each genuine anchor a
+    hardest_pos, _ = dist_gg.masked_fill(~pos_mask, -1.0).max(dim=1)
+    has_pos = pos_mask.any(dim=1)
+
+    # Match each genuine anchor a with forgeries targeting the same user u
+    target_match = (labels.unsqueeze(1) == forgery_labels.unsqueeze(0)) & has_pos.unsqueeze(1)
+    if not target_match.any():
+        return (emb.sum() + forgery_emb.sum()) * 0.0
+
+    # Broadcast hardest_pos (B, 1) against dist_gf (B, F) over valid (anchor, forgery) pairs
+    triplet_vals = F.relu(float(margin) + hardest_pos.unsqueeze(1) - dist_gf)
+    return triplet_vals[target_match].mean()
