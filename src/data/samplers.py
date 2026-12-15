@@ -61,7 +61,17 @@ class ForgeryMixSampler:
             ratio: Forgeries per genuine sample in a batch (config ``defense.ratio``).
             seed: Seed for the sampler's own ``np.random.Generator``.
         """
-        raise NotImplementedError
+        targets_arr = np.asarray(forgery_targets)
+        if targets_arr.ndim != 1:
+            raise ValueError(f"Expected 1D forgery_targets array, got shape {targets_arr.shape}")
+        if ratio < 0:
+            raise ValueError(f"ratio must be non-negative, got {ratio}")
+
+        self.ratio = float(ratio)
+        self._rng = np.random.default_rng(seed)
+        self._user_pools: dict[str, np.ndarray] = {}
+        for user in set(targets_arr.tolist()):
+            self._user_pools[str(user)] = np.flatnonzero(targets_arr == user).astype(np.int64)
 
     def sample(self, batch_subjects: np.ndarray) -> np.ndarray:
         """Selects forgeries for a batch.
@@ -72,4 +82,24 @@ class ForgeryMixSampler:
         Returns:
             (F_b,) int64 indices of forgeries whose target is a user in the batch.
         """
-        raise NotImplementedError
+        subj_arr = np.asarray(batch_subjects)
+        if subj_arr.ndim != 1:
+            raise ValueError(f"Expected 1D batch_subjects array, got shape {subj_arr.shape}")
+
+        batch_size = int(subj_arr.shape[0])
+        target_count = int(round(batch_size * self.ratio))
+        if batch_size == 0 or target_count <= 0:
+            return np.empty((0,), dtype=np.int64)
+
+        candidate_pools = [
+            self._user_pools[str(u)]
+            for u in set(subj_arr.tolist())
+            if str(u) in self._user_pools and self._user_pools[str(u)].size > 0
+        ]
+        if not candidate_pools:
+            return np.empty((0,), dtype=np.int64)
+
+        all_candidates = np.concatenate(candidate_pools, axis=0)
+        replace = all_candidates.shape[0] < target_count
+        picked = self._rng.choice(all_candidates, size=target_count, replace=replace)
+        return np.asarray(picked, dtype=np.int64)
