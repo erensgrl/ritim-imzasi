@@ -1,4 +1,4 @@
-"""Batch samplers (B4; ForgeryMixSampler B6; contract 5.3). Skeleton."""
+"""Batch samplers (B4; ForgeryMixSampler B6; contract 5.3)."""
 
 from collections.abc import Iterator
 
@@ -13,15 +13,41 @@ class PKSampler:
 
         Args:
             subjects: (N,) str, subject of every training sample.
-            P: Users per batch (config `train.P`).
-            K: Samples per user (config `train.K`).
+            P: Users per batch (config ``train.P``).
+            K: Samples per user (config ``train.K``).
             seed: Seed for the sampler's own ``np.random.Generator``.
         """
-        raise NotImplementedError
+        subj_arr = np.asarray(subjects)
+        if subj_arr.ndim != 1:
+            raise ValueError(f"Expected 1D subjects array, got shape {subj_arr.shape}")
+        if P <= 0 or K <= 0:
+            raise ValueError(f"P and K must be positive, got P={P}, K={K}")
+
+        unique_users = sorted(set(subj_arr.tolist()))
+        if len(unique_users) < P:
+            raise ValueError(
+                f"Requested P={P} users per batch, but only {len(unique_users)} unique users exist"
+            )
+
+        self.P = int(P)
+        self.K = int(K)
+        self._rng = np.random.default_rng(seed)
+        self._user_indices: list[np.ndarray] = [
+            np.flatnonzero(subj_arr == user).astype(np.int64) for user in unique_users
+        ]
 
     def __iter__(self) -> Iterator[np.ndarray]:
         """Yields (P*K,) int64 index arrays into the training set, forever."""
-        raise NotImplementedError
+        num_users = len(self._user_indices)
+        while True:
+            chosen_users = self._rng.choice(num_users, size=self.P, replace=False)
+            chunks: list[np.ndarray] = []
+            for user_idx in chosen_users:
+                pool = self._user_indices[int(user_idx)]
+                replace = pool.shape[0] < self.K
+                picked = self._rng.choice(pool, size=self.K, replace=replace)
+                chunks.append(picked)
+            yield np.concatenate(chunks, axis=0).astype(np.int64)
 
 
 class ForgeryMixSampler:
@@ -32,7 +58,7 @@ class ForgeryMixSampler:
 
         Args:
             forgery_targets: (F,) str, target user of every forgery sample.
-            ratio: Forgeries per genuine sample in a batch (config `defense.ratio`).
+            ratio: Forgeries per genuine sample in a batch (config ``defense.ratio``).
             seed: Seed for the sampler's own ``np.random.Generator``.
         """
         raise NotImplementedError
