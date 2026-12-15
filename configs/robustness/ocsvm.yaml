@@ -1,0 +1,11 @@
+run_id: ocsvm
+seed: 42
+kind: ocsvm
+data:
+  k_enroll: 10
+baseline:
+  nu: 0.1
+eval:
+  protocol: ours
+  attacks:
+  - forgery_stat
