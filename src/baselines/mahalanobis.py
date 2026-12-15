@@ -23,7 +23,14 @@ class MahalanobisVerifier(Verifier):
         pass
 
     def enroll(self, X_enroll: np.ndarray) -> object:
-        """Builds the template from raw (k, 11, 3) enrollment samples."""
+        """Builds the template.
+
+        Args:
+            X_enroll: (k, 11, 3) float32, seconds, raw (not normalized); k >= 2.
+
+        Returns:
+            Template dict: ``mu`` (31,) float64 seconds and ``precision`` (31, 31) float64.
+        """
         flat = _batch_to_flat31(X_enroll)
         if flat.shape[0] < 2:
             raise ValueError("At least 2 enrollment samples are required.")
@@ -34,7 +41,11 @@ class MahalanobisVerifier(Verifier):
         }
 
     def score(self, template: object, X_probe: np.ndarray) -> np.ndarray:
-        """Scores raw (M, 11, 3) probes against the template.
+        """Scores probes against the template.
+
+        Args:
+            template: Object returned by :meth:`enroll`.
+            X_probe: (M, 11, 3) float32, seconds, raw (not normalized).
 
         Returns:
             (M,) float64 scores. HIGHER = more likely the genuine user.

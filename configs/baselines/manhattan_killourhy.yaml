@@ -1,5 +1,11 @@
-﻿baseline:
-  name: manhattan
-protocol:
-  enroll_sessions: [1, 2, 3, 4]
-  test_sessions: [5, 6, 7, 8]
+# Literature sanity check (contract 9.9): k_enroll and --split are ignored.
+run_id: manhattan_killourhy
+seed: 42
+kind: manhattan
+
+data:
+  k_enroll: 10
+
+eval:
+  protocol: killourhy
+  attacks: []

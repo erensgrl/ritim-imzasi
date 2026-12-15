@@ -14,7 +14,7 @@ def _batch_to_flat31(X: np.ndarray) -> np.ndarray:
     """Converts (N, 11, 3) raw sequences to (N, 31) float64 feature vectors."""
     if X.ndim != 3 or X.shape[1:] != (11, 3):
         raise ValueError(f"Expected X with shape (N, 11, 3), got {X.shape}")
-    return np.stack([to_flat31(sample) for sample in X], axis=0).astype(np.float64)
+    return to_flat31(X).astype(np.float64)
 
 
 class ManhattanScaledVerifier(Verifier):

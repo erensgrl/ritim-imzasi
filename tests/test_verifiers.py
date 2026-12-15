@@ -1,58 +1,25 @@
-"""Unit tests for classical baseline verifiers (B3)."""
+"""Unit tests for classical baseline verifiers (B3, contract 5.2 and 8)."""
 
-from __future__ import annotations
-
+import json
 import pickle
+from pathlib import Path
 
 import numpy as np
 import pytest
 
-import src.baselines.manhattan as manhattan_mod
-import src.baselines.ocsvm as ocsvm_mod
-import src.data.sequence as seq_mod
+import src.eval.verifier as verifier_mod
 from src.baselines.mahalanobis import MahalanobisVerifier
 from src.baselines.manhattan import ManhattanScaledVerifier
 from src.baselines.ocsvm import OCSVMVerifier
+from src.eval.verifier import Verifier, build_verifier
+from src.utils.config import load_config
+from src.utils.paths import CONFIGS
+
+BASELINE_CONFIGS = ["manhattan", "mahalanobis", "ocsvm", "manhattan_killourhy"]
 
 
-def _fallback_to_flat31(seq: np.ndarray) -> np.ndarray:
-    flat = np.empty(31, dtype=np.float32)
-    flat[0] = seq[0, 0]
-    for t in range(1, 11):
-        base = 1 + (t - 1) * 3
-        flat[base] = seq[t, 1]
-        flat[base + 1] = seq[t, 2]
-        flat[base + 2] = seq[t, 0]
-    return flat
-
-
-def _fallback_normalize(X: np.ndarray, stats: dict) -> np.ndarray:
-    mean = np.asarray(stats["mean"], dtype=np.float32)
-    std = np.asarray(stats["std"], dtype=np.float32)
-    clip = float(stats.get("clip", 5.0))
-    return np.clip((X - mean) / std, -clip, clip).astype(np.float32)
-
-
-@pytest.fixture(autouse=True)
-def _ensure_sequence_ops(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Uses real src.data.sequence functions when implemented, or fallback before B1 merges."""
-    probe = np.zeros((11, 3), dtype=np.float32)
-    try:
-        seq_mod.to_flat31(probe)
-    except NotImplementedError:
-        monkeypatch.setattr(manhattan_mod, "to_flat31", _fallback_to_flat31)
-
-    dummy_stats = {"mean": [0.0, 0.0, 0.0], "std": [1.0, 1.0, 1.0], "clip": 5.0}
-    try:
-        seq_mod.normalize(probe[None, ...], dummy_stats)
-    except NotImplementedError:
-        monkeypatch.setattr(ocsvm_mod, "normalize", _fallback_normalize)
-
-
-def _make_synthetic_users(
-    seed: int = 42,
-) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Creates separable synthetic (N, 11, 3) keystroke sequences for 2 users."""
+def _make_synthetic_users(seed: int = 42) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Creates separable synthetic (N, 11, 3) raw sequences for 2 users."""
     rng = np.random.default_rng(seed)
     base_a = rng.uniform(0.08, 0.18, size=(1, 11, 3)).astype(np.float32)
     base_b = rng.uniform(0.25, 0.45, size=(1, 11, 3)).astype(np.float32)
@@ -68,22 +35,27 @@ def _make_synthetic_users(
     return enroll_a, genuine_a, impostor_b
 
 
-@pytest.mark.parametrize("verifier_kind", ["manhattan", "mahalanobis", "ocsvm"])
-def test_baseline_verifier_separates_genuine_from_impostor(verifier_kind: str) -> None:
-    enroll_a, genuine_a, impostor_b = _make_synthetic_users()
+def _norm_stats(X: np.ndarray) -> dict:
+    std = X.std(axis=0)
+    return {
+        "mean": X.mean(axis=0).tolist(),
+        "std": np.where(std == 0.0, 1.0, std).tolist(),
+        "clip": 5.0,
+    }
 
-    if verifier_kind == "manhattan":
-        verifier = ManhattanScaledVerifier()
-    elif verifier_kind == "mahalanobis":
-        verifier = MahalanobisVerifier()
-    else:
-        combined = np.concatenate([enroll_a, impostor_b], axis=0)
-        norm_stats = {
-            "mean": combined.mean(axis=(0, 1)).tolist(),
-            "std": np.maximum(combined.std(axis=(0, 1)), 1e-6).tolist(),
-            "clip": 5.0,
-        }
-        verifier = OCSVMVerifier(nu=0.1, norm_stats=norm_stats)
+
+def _make_verifier(kind: str, X_for_stats: np.ndarray) -> Verifier:
+    if kind == "manhattan":
+        return ManhattanScaledVerifier()
+    if kind == "mahalanobis":
+        return MahalanobisVerifier()
+    return OCSVMVerifier(nu=0.1, norm_stats=_norm_stats(X_for_stats))
+
+
+@pytest.mark.parametrize("kind", ["manhattan", "mahalanobis", "ocsvm"])
+def test_baseline_verifier_separates_genuine_from_impostor(kind: str) -> None:
+    enroll_a, genuine_a, impostor_b = _make_synthetic_users()
+    verifier = _make_verifier(kind, np.concatenate([enroll_a, impostor_b]))
 
     template = verifier.enroll(enroll_a)
     restored = pickle.loads(pickle.dumps(template))
@@ -97,4 +69,37 @@ def test_baseline_verifier_separates_genuine_from_impostor(verifier_kind: str) -
     assert impostor_scores.dtype == np.float64
     assert np.all(np.isfinite(genuine_scores))
     assert np.all(np.isfinite(impostor_scores))
-    assert float(np.mean(genuine_scores)) > float(np.mean(impostor_scores))
+    assert genuine_scores.min() > impostor_scores.max()
+
+
+@pytest.mark.parametrize("kind", ["manhattan", "mahalanobis", "ocsvm"])
+def test_enroll_with_k5_and_single_probe(kind: str) -> None:
+    enroll_a, genuine_a, _ = _make_synthetic_users()
+    verifier = _make_verifier(kind, enroll_a)
+    template = verifier.enroll(enroll_a[:5])
+    assert verifier.score(template, genuine_a[:1]).shape == (1,)
+
+
+def test_manhattan_score_matches_contract_formula() -> None:
+    enroll_a, genuine_a, _ = _make_synthetic_users()
+    verifier = ManhattanScaledVerifier()
+    template = verifier.enroll(enroll_a)
+    flat_enroll = enroll_a.reshape(len(enroll_a), -1)
+    flat_probe = genuine_a.reshape(len(genuine_a), -1)
+    mu = flat_enroll.mean(axis=0)
+    mad = np.abs(flat_enroll - mu).mean(axis=0)
+    expected = -(np.abs(flat_probe - mu) / (mad + 1e-6)).sum(axis=1)
+    np.testing.assert_allclose(verifier.score(template, genuine_a), expected, rtol=1e-4)
+
+
+@pytest.mark.parametrize("name", BASELINE_CONFIGS)
+def test_baseline_configs_load_and_build(
+    name: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    stats_file = tmp_path / "norm_stats.json"
+    stats_file.write_text(json.dumps(_norm_stats(_make_synthetic_users()[0])), encoding="utf-8")
+    monkeypatch.setattr(verifier_mod, "NORM_STATS_FILE", stats_file)
+
+    cfg = load_config(CONFIGS / "baselines" / f"{name}.yaml")
+    verifier = build_verifier(cfg)
+    assert verifier.name == cfg["kind"]
