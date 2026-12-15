@@ -11,6 +11,12 @@
   "eer_per_user_std": 0.0647610994347687,
   "n_genuine": 1000,
   "n_zero_effort": 1000,
-  "attacks": {},
-  "created": "2026-12-15T20:21:33"
+  "attacks": {
+    "forgery_stat": {
+      "asr": 0.576,
+      "eer": 0.432,
+      "n": 250
+    }
+  },
+  "created": "2026-12-15T20:27:12"
 }
